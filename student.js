@@ -1,0 +1,100 @@
+'use strict';
+/* v1.7: بوابة الطالب: هوية رقمية بـ QR متغيّر، تسجيل حضور بمسح QR القاعة، متابعة الغيابات */
+const SM = { on: false, tab: 'id', data: null, timer: null, tick: null };
+const sLoad = () => { try { return JSON.parse(localStorage.getItem('abs_stu') || 'null'); } catch (e) { return null; } };
+const sSave = v => { try { v ? localStorage.setItem('abs_stu', JSON.stringify(v)) : localStorage.removeItem('abs_stu'); } catch (e) { } };
+const sCache = v => { try { if (v === undefined) return JSON.parse(localStorage.getItem('abs_stu_cache') || 'null'); localStorage.setItem('abs_stu_cache', JSON.stringify(v)); } catch (e) { return null; } };
+async function sapi(action, payload) {
+  if (!state.apiUrl) throw new Error('لم يُضبط رابط الخدمة');
+  const ses = sLoad(), ac = new AbortController(), to = setTimeout(() => ac.abort(), 30000);
+  try {
+    const r = await fetch(state.apiUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ac.signal, body: JSON.stringify(Object.assign({ action, token: ses && ses.token }, payload || {})) });
+    if (!r.ok) throw new Error('خطأ في الاتصال (' + r.status + ')');
+    return await r.json();
+  } catch (e) { throw new Error(e.name === 'AbortError' ? 'انتهت مهلة الاتصال' : e.message === 'Failed to fetch' ? 'تعذّر الاتصال بالخادم' : e.message); } finally { clearTimeout(to); }
+}
+function studentBoot() {
+  SM.on = true; clearInterval(SM.tick); clearInterval(SM.timer);
+  if (sLoad()) studentHome(); else studentLogin();
+}
+function studentShell(inner) {
+  applyBrand();
+  $('#app').innerHTML = `<div class="login"><div class="card" style="text-align:center">${logoImg().replace('class="logo"', 'class="logo" style="margin:0 auto 8px;width:70px;height:70px"')}<h2 style="margin-bottom:2px">${esc(brand().university || '')}</h2><div class="muted" style="margin-bottom:6px">${esc(brand().college || '')}</div><div style="text-align:right">${inner}</div></div></div>`;
+}
+function studentLogin(msg, mode) {
+  const act = mode === 'act';
+  studentShell(`<h3 style="text-align:center;margin:0 0 6px">${act ? 'تفعيل حساب الطالب' : 'دخول الطلبة'}</h3>${msg ? `<p style="color:var(--bad)">${esc(msg)}</p>` : ''}
+   <form id="sf"><label class="f">الرقم الجامعي<input name="no" inputmode="numeric" autocomplete="username" required dir="ltr"></label>
+   ${act ? '<label class="f">رمز التفعيل (من الإدارة)<input name="code" inputmode="numeric" required dir="ltr"></label><label class="f">كلمة مرور جديدة (6 رموز فأكثر)<input name="p" type="password" minlength="6" autocomplete="new-password" required></label>' : '<label class="f">كلمة المرور<input name="p" type="password" autocomplete="current-password" required></label>'}
+   ${state.apiUrl || CFG.API_URL ? '' : '<label class="f">رابط الخدمة<input name="url" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec"></label>'}
+   <button class="btn" style="width:100%">${act ? 'تفعيل ودخول' : 'دخول'}</button></form>
+   <p style="text-align:center;margin:10px 0 0"><a href="#" id="sSw">${act ? 'لدي حساب مفعّل' : 'تفعيل الحساب لأول مرة'}</a> · <a href="#" id="sStaff">دخول الموظفين</a></p><p class="muted" id="sMsg"></p>`);
+  $('#sSw').onclick = e => { e.preventDefault(); studentLogin('', act ? '' : 'act'); };
+  $('#sStaff').onclick = e => { e.preventDefault(); SM.on = false; location.hash = ''; if (state.user && !state.locked) render(); else renderLogin(); };
+  $('#sf').onsubmit = async e => {
+    e.preventDefault(); const f = e.target;
+    if (f.url && f.url.value.trim()) { state.apiUrl = f.url.value.trim(); await metaSet('apiUrl', state.apiUrl); }
+    $('#sMsg').textContent = 'جارٍ المعالجة…';
+    try {
+      const r = await (act ? sapi('studentActivate', { studentNo: f.no.value, code: f.code.value, password: f.p.value }) : sapi('studentLogin', { studentNo: f.no.value, password: f.p.value }));
+      if (!r.ok) throw new Error(r.error || 'فشل');
+      sSave({ token: r.token, secret: r.secret, student: r.student }); sCache(null); studentHome();
+    } catch (err) { $('#sMsg').textContent = err.message; }
+  };
+}
+const stuClass = l => l === 'ban' ? '#dc2626' : l === 'warn' ? '#d97706' : '#16a34a';
+async function studentHome() {
+  const ses = sLoad(); if (!ses) return studentLogin();
+  SM.data = sCache() || null;
+  paintStudent();
+  try {
+    if (navigator.onLine) {
+      const r = await sapi('studentMe');
+      if (r.code === 'auth' || (!r.ok && /الجلسة|تسجيل الدخول|الحساب غير متاح|أنهت/.test(r.error || ''))) { sSave(null); sCache(null); return studentLogin(r.error); }
+      if (r.ok) { SM.data = r; sCache(r); if (r.brand && r.brand.university) { try { await saveBrandHint(r.brand); } catch (e) { } } }
+    }
+  } catch (e) { }
+  paintStudent();
+}
+async function saveBrandHint() { }
+function paintStudent() {
+  const ses = sLoad(); if (!ses) return;
+  const d = SM.data, st = (d && d.student) || ses.student, tabs = [['id', 'هويتي'], ['att', 'حضوري'], ['abs', 'غياباتي']];
+  studentShell(`<div class="row" style="margin-bottom:8px">${tabs.map(([k, l]) => `<button class="btn ${SM.tab === k ? '' : 'ghost'} grow" data-t="${k}">${l}</button>`).join('')}</div><div id="sBody"></div>
+   <p style="text-align:center;margin:12px 0 0"><button class="btn ghost sm" id="sRef">تحديث</button> <button class="btn ghost sm" id="sOut">خروج</button></p>${footer()}`);
+  document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { SM.tab = b.dataset.t; paintStudent(); });
+  $('#sRef').onclick = () => studentHome();
+  $('#sOut').onclick = () => { if (confirm('تسجيل الخروج؟ ستحتاج لكلمة المرور للدخول مجدداً.')) { sSave(null); sCache(null); clearInterval(SM.tick); studentLogin(); } };
+  const body = $('#sBody');
+  if (SM.tab === 'id') {
+    body.innerHTML = `<div style="border:2px solid #1e3a8a;border-radius:14px;padding:14px;text-align:center;background:#fff">
+      <div style="font-weight:700;font-size:1.2rem">${esc(st.name)}</div><div class="muted">${esc((d && d.dept) || '')} · المرحلة ${esc(STAGE[st.stage] || st.stage)}${st.section ? ' · شعبة ' + esc(st.section) : ''}</div>
+      <div dir="ltr" style="font-size:1.1rem;margin:4px 0">${esc(st.studentNo)}</div>
+      <div id="sQr" style="width:min(70vw,260px);margin:6px auto"></div><div style="background:#e2e8f0;border-radius:99px;height:6px;overflow:hidden"><div id="sBar" style="height:6px;background:#1e3a8a;width:100%"></div></div>
+      <div class="muted" style="margin-top:4px">أظهر هذا الرمز للتدريسي ليمسحه. يتجدد تلقائياً.</div></div>
+     ${d && d.today && d.today.length ? `<h3 style="margin:12px 0 4px">محاضرات اليوم</h3>${d.today.map(t => `<div class="card" style="padding:8px 12px;margin:4px 0"><b>${esc(t.name)}</b> <span class="badge">${TYPE[t.type] || ''}</span><div class="muted"><span dir="ltr">${esc(t.start)}–${esc(t.end)}</span> · ${esc(t.room || '')}</div></div>`).join('')}` : ''}`;
+    const draw = async () => {
+      if (!document.getElementById('sQr')) return clearInterval(SM.tick);
+      const win = Math.floor(Date.now() / 30000), sig = (await hmacHex(ses.secret, 'id:' + st.id + ':' + win)).slice(0, 10);
+      if (SM.lastWin !== win) { SM.lastWin = win; $('#sQr').innerHTML = await qrSvg('S.' + st.id + '.' + win + '.' + sig); }
+      const bar = $('#sBar'); if (bar) bar.style.width = (100 - (Date.now() % 30000) / 300) + '%';
+    };
+    SM.lastWin = null; clearInterval(SM.tick); draw(); SM.tick = setInterval(draw, 1000);
+  } else if (SM.tab === 'att') {
+    clearInterval(SM.tick);
+    const on = d && d.attend ? d.attend.tabletQR : true;
+    body.innerHTML = `<div class="card" style="text-align:center"><p>${on ? 'امسح الرمز المعروض على شاشة القاعة لتسجيل حضورك في المحاضرة الحالية.' : 'تسجيل الحضور بمسح QR القاعة غير مفعّل حالياً. أظهر هويتك للتدريسي.'}</p>${on ? '<button class="btn" id="sScan" style="width:100%;font-size:1.1rem">📷 مسح QR القاعة</button>' : ''}<p class="muted" id="sRes"></p></div>
+     ${d && d.today && d.today.length ? `<h3 style="margin:10px 0 4px">محاضرات اليوم</h3>${d.today.map(t => `<div class="card" style="padding:8px 12px;margin:4px 0"><b>${esc(t.name)}</b> <span class="muted" dir="ltr">${esc(t.start)}–${esc(t.end)}</span> · ${esc(t.room || '')}</div>`).join('')}` : ''}`;
+    if ($('#sScan')) $('#sScan').onclick = () => openScanner({ title: 'مسح QR القاعة', hint: 'وجّه الكاميرا نحو الرمز على شاشة القاعة', onCode: async code => {
+      const r = await sapi('studentCheckin', { payload: code, deviceId: devId() });
+      if (!r.ok) { toast(r.error, true); if (/غير مسجَّل|الجلسة/.test(r.error || '')) return; return; }
+      const m = $('#sRes'); closeModal(); if (m) m.innerHTML = `<b style="color:#16a34a">✔ ${r.repeated ? 'سُجّل حضورك سابقاً' : 'تم تسجيل حضورك'}: ${esc(r.subject)}</b>`; return 'stop';
+    } });
+  } else {
+    clearInterval(SM.tick);
+    const rows = (d && d.stats) || [];
+    body.innerHTML = rows.length ? rows.map(x => `<div class="card" style="padding:8px 12px;margin:4px 0"><div class="row"><b class="grow">${esc(x.name)} <span class="badge">${TYPE[x.type] || ''}</span></b><b style="color:${stuClass(x.level)}">${x.pct}%</b></div>
+       <div style="background:#e2e8f0;border-radius:99px;height:7px;margin:4px 0"><div style="width:${Math.min(100, x.pct / Math.max(1, d.banPct) * 100).toFixed(0)}%;height:7px;border-radius:99px;background:${stuClass(x.level)}"></div></div>
+       <div class="muted">غياب ${x.absent} من ${x.recorded} محاضرة مسجَّلة ${x.level === 'ban' ? '— <b style="color:#dc2626">وصلتَ حدّ الحرمان</b>' : x.level === 'warn' ? '— <b style="color:#d97706">إنذار</b>' : ''}</div></div>`).join('') + `<p class="muted">الإنذار عند ${d.warnPct}% والحرمان عند ${d.banPct}%.</p>` : '<div class="card empty">لا توجد غيابات مسجَّلة بعد ✔</div>';
+  }
+}

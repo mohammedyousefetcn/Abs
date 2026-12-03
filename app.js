@@ -1,22 +1,22 @@
 'use strict';
-const ROLE = { admin: 'مدير النظام', head: 'رئيس القسم', rapporteur: 'مقرر القسم', affairs: 'مسؤول شؤون الطلبة', dean: 'عميد الكلية', teacher: 'تدريسي / مسؤول مختبر / فني' };
+const ROLE = { admin: 'مدير النظام', head: 'رئيس القسم', rapporteur: 'مقرر القسم', affairs: 'مسؤول شؤون الطلبة', dean: 'عميد الكلية', kiosk: 'شاشة قاعة', teacher: 'تدريسي / مسؤول مختبر / فني' };
 const TYPE = { theory: 'نظري', lab: 'عملي' };
 const KIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'فني' };
-const SKIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'فني', head: 'رئيس قسم', rapporteur: 'مقرر قسم', affairs: 'مسؤول شؤون الطلبة', dean: 'عميد الكلية', admin: 'مدير النظام' };
+const SKIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'فني', head: 'رئيس قسم', rapporteur: 'مقرر قسم', affairs: 'مسؤول شؤون الطلبة', dean: 'عميد الكلية', kiosk: 'شاشة قاعة (QR)', admin: 'مدير النظام' };
 const STAGE = { 1: 'الأولى', 2: 'الثانية', 3: 'الثالثة', 4: 'الرابعة' };
 const STATUS = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'حضر الساعة الأولى فقط', plast: 'حضر الساعة الأخيرة فقط' };
-const APP_BUILD = '1.6';
+const APP_BUILD = '1.7';
 const BSHORT = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'أول ساعة', plast: 'آخر ساعة' };
 const BADGE = { absent: 'bad', excused: 'exc', pfirst: 'part', plast: 'part' };
 const isPartial = st => st === 'pfirst' || st === 'plast';
 const CFG = window.APP_CONFIG || {};
 const ACTIONS = [['manageStudents', 'إدارة الطلبة (إضافة / تعديل / حذف)'], ['manageTeachers', 'إدارة التدريسيين ومسؤولي المختبرات'], ['manageSubjects', 'إدارة المواد وتخصيصها'],
-  ['recordAttendance', 'تسجيل الغياب'], ['editAttendance', 'تعديل حضور محاضرة مسجّلة سابقاً'], ['deleteAttendance', 'حذف محاضرة مسجّلة'], ['viewAudit', 'عرض سجل التعديلات'], ['manageLeaves', 'إدخال الإجازات (لطالب أو مرحلة أو قسم لفترة من تاريخ إلى تاريخ)'], ['manageBranches', 'إدارة فروع القسم (إضافة / تعديل / حذف)'], ['viewReports', 'عرض التقارير ولوحة المتابعة'], ['exportData', 'تصدير البيانات'], ['importData', 'استيراد البيانات'], ['printCards', 'تصميم وطباعة هويات الطلبة'], ['forceLogout', 'إنهاء جلسات المستخدمين (إجبارهم على تسجيل الدخول من جديد)'], ['viewPresence', 'عرض المتصلين وحالة دخول المستخدمين'], ['followTeachers', 'صفحة متابعة التدريسيين'], ['manageSchedule', 'إدارة الجدول الأسبوعي والقاعات'], ['approveRequests', 'الموافقة على طلبات الإجازة والتعويض'], ['manageTickets', 'متابعة بلاغات الأعطال والصيانة'], ['viewCheckins', 'عرض حضور الكوادر والمحاضرات الفائتة'], ['manageCheckin', 'إعداد حضور الكوادر (تفعيل / إلغاء / الشروط)'], ['showGate', 'عرض شاشة الرمز المتغيّر للحضور']];
-const ALL_ON = Object.fromEntries(ACTIONS.map(a => [a[0], !['forceLogout','viewPresence','followTeachers','manageCheckin','showGate'].includes(a[0])]));
+  ['recordAttendance', 'تسجيل الغياب'], ['editAttendance', 'تعديل حضور محاضرة مسجّلة سابقاً'], ['deleteAttendance', 'حذف محاضرة مسجّلة'], ['viewAudit', 'عرض سجل التعديلات'], ['manageLeaves', 'إدخال الإجازات (لطالب أو مرحلة أو قسم لفترة من تاريخ إلى تاريخ)'], ['manageBranches', 'إدارة فروع القسم (إضافة / تعديل / حذف)'], ['viewReports', 'عرض التقارير ولوحة المتابعة'], ['exportData', 'تصدير البيانات'], ['importData', 'استيراد البيانات'], ['printCards', 'تصميم وطباعة هويات الطلبة'], ['forceLogout', 'إنهاء جلسات المستخدمين (إجبارهم على تسجيل الدخول من جديد)'], ['viewPresence', 'عرض المتصلين وحالة دخول المستخدمين'], ['followTeachers', 'صفحة متابعة التدريسيين'], ['manageSchedule', 'إدارة الجدول الأسبوعي والقاعات'], ['approveRequests', 'الموافقة على طلبات الإجازة والتعويض'], ['manageTickets', 'متابعة بلاغات الأعطال والصيانة'], ['viewCheckins', 'عرض حضور الكوادر والمحاضرات الفائتة'], ['manageCheckin', 'إعداد حضور الكوادر (تفعيل / إلغاء / الشروط)'], ['showGate', 'عرض شاشة الرمز المتغيّر للحضور'], ['manageStudentApp', 'إعداد تطبيق الطالب ورموز التفعيل']];
+const ALL_ON = Object.fromEntries(ACTIONS.map(a => [a[0], !['forceLogout','viewPresence','followTeachers','manageCheckin','showGate','manageStudentApp'].includes(a[0])]));
 const DEFAULT_PERMS = {
   head: ALL_ON,
   rapporteur: Object.assign({}, ALL_ON, { viewAudit: false, approveRequests: false, viewCheckins: false }),
-  affairs: { viewReports: true, exportData: true, printCards: true },
+  affairs: { viewReports: true, exportData: true, printCards: true, manageStudentApp: true },
   dean: { viewReports: true, exportData: true, followTeachers: true, viewPresence: true, viewCheckins: true, approveRequests: true },
   teacher: { recordAttendance: true, editAttendance: true, viewReports: true, exportData: true }
 };
@@ -99,6 +99,7 @@ function openForm({ title, fields, values, onSave, onOpen }) {
 
 /* ---------- الهيكل العام ---------- */
 function navItems() {
+  if (me().role === 'kiosk') return [['kiosk', 'شاشة القاعة (QR)'], ['settings', 'الإعدادات والحساب']];
   const n = [['home', 'الرئيسية']];
   if (can('recordAttendance')) n.push(['attend', 'تسجيل الغياب']);
   if (can('viewReports')) n.push(['reports', 'التقارير ولوحة المتابعة']);
@@ -114,6 +115,8 @@ function navItems() {
   if (me().role === 'teacher') n.push(['mysched', 'جدولي وحضوري']);
   if (can('viewCheckins')) n.push(['staffatt', 'حضور الكوادر والفائتة']);
   if (can('manageCheckin') || can('showGate')) n.push(['gate', 'شاشة الحضور والإعداد']);
+  if (can('manageCheckin') || can('showGate')) n.push(['kiosk', 'شاشة القاعة (QR)']);
+  if (can('manageStudentApp')) n.push(['studentapp', 'تطبيق الطالب']);
   if (!isAdmin()) n.push(['requests', 'الطلبات']);
   n.push(['tickets', 'الأعطال والصيانة'], ['alerts', 'التنبيهات']);
   if (!isAdmin() && !['affairs','dean'].includes(me().role) && can('manageBranches') && !(get('departments', me().deptId) || {}).parentId) n.push(['branches', 'فروع القسم']);
@@ -166,7 +169,8 @@ function renderLogin(msg) {
   <label class="f">كلمة المرور<input name="p" type="password" autocomplete="current-password" required></label>
   ${CFG.API_URL ? `<input type="hidden" name="url" value="${esc(state.apiUrl)}">` : `<label class="f">رابط الخدمة (Apps Script)<input name="url" value="${esc(state.apiUrl)}" placeholder="https://script.google.com/macros/s/.../exec" dir="ltr"></label>`}
   <button class="btn" style="width:100%">دخول</button></form>
-  <p class="muted" id="lmsg"></p></div>${footer()}</div></div>`;
+  <p class="muted" id="lmsg"></p><p style="text-align:center"><a href="#student" id="toStu">دخول الطلبة ←</a></p></div>${footer()}</div></div>`;
+  $('#toStu').onclick = e => { e.preventDefault(); studentBoot(); };
   $('#lf').onsubmit = async e => {
     e.preventDefault();
     const f = e.target; const url = f.url.value.trim();
@@ -353,6 +357,7 @@ function attendScreen(el) {
     ${!s.section && sections.length > 1 ? `<select id="aSec"><option value="">كل الشعب</option>${sections.map(x => `<option${x === att.section ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>` : ''}
    </div>
    <p class="muted" style="margin:8px 0 0">${att.existing ? (locked ? '🔒 هذه المحاضرة مسجّلة ولا تملك صلاحية تعديلها.' : '⚠ هذه المحاضرة مسجّلة سابقاً — يمكنك تعديلها.') : 'اضغط على النقطة أمام اسم الطالب لتحديد حالته (الأصل: حاضر، ومن لديه إجازة مسجّلة يُوضع «مجاز» تلقائياً ويمكنك تغييره). «أول ساعة» = حضر الساعة الأولى فقط، «آخر ساعة» = حضر الساعة الأخيرة فقط.'}</p></div>
+  ${!locked && list.length ? mobilePanel(s) : ''}
   ${att.card ? cardPanel(list) : (!locked && list.length ? '<div class="card" style="padding:8px 12px"><button class="btn ghost sm" id="cOn">📇 تسجيل الحضور بالبطاقات (قارئ USB أو NFC)</button></div>' : '')}
   ${recd.size ? `<div class="card"><h3 style="margin:0 0 8px">المحاضرات المسجّلة</h3><div class="chips">${[...recd.entries()].sort((x, y) => x[0] - y[0]).map(([n, x]) => `<button class="chip${n === att.no ? ' on' : ''}" data-lec="${n}">${n === att.no ? '' : (can('editAttendance') ? '✏ ' : '👁 ')}محاضرة ${n} · ${esc(x.date || '')}</button>`).join('')}</div><p class="muted" style="margin:6px 0 0">${can('editAttendance') ? 'اضغط على محاضرة لفتحها وتعديل حضورها' + (can('deleteAttendance') ? ' أو حذفها.' : ' (الحذف غير مسموح لك).') : 'اضغط لعرض الحضور فقط — لا تملك صلاحية التعديل.'}</p></div>` : ''}
   <div class="card" style="padding:0">
@@ -364,6 +369,7 @@ function attendScreen(el) {
   const rerender = () => attendScreen(el);
   if ($('#cOn')) $('#cOn').onclick = () => { if (cardStart(s, list)) rerender(); };
   if (att.card) cardBind(s, list, rerender);
+  mobileBind(s, list, rerender);
   $('#aSub').onchange = e => { const [id, ty] = e.target.value.split('|'); attInit(id, ty); rerender(); };
   $('#aNo').onchange = e => { att.no = Number(e.target.value) || 1; att.date = today(); attLoad(); rerender(); };
   el.querySelectorAll('[data-lec]').forEach(c => c.onclick = () => { att.no = Number(c.dataset.lec); att.date = today(); attLoad(); rerender(); window.scrollTo(0, 0); });
@@ -623,7 +629,8 @@ const MANAGE = {
       { key: 'teacherId', label: 'تدريسي المحاضرات النظرية', type: 'select', options: personOpts('teacher', d) },
       { key: 'teacherAltId', label: 'التدريسي البديل (اختياري)', type: 'select', options: personOpts('teacher', d) },
       { key: 'labId', label: 'مسؤول المختبر', type: 'select', options: personOpts('lab', d) },
-      { key: 'labAltId', label: 'مسؤول المختبر البديل (اختياري)', type: 'select', options: personOpts('lab', d) }, ...deptField()]; },
+      { key: 'labAltId', label: 'مسؤول المختبر البديل (اختياري)', type: 'select', options: personOpts('lab', d) },
+      { key: 'attendMethods', label: 'طرق تسجيل الحضور لهذه المادة (اتركها فارغة لاعتماد الإعداد العام)', type: 'checks', options: [['tabletQR', 'QR القاعة (الطالب يمسحه)'], ['lecturerScan', 'التدريسي يمسح هوية الطالب'], ['manual', 'يدوي']] }, ...deptField()]; },
     perm: 'manageSubjects', needDept: true,
     expHead: ['المادة', 'المرحلة', 'الشعبة', 'نظري', 'عملي', 'تدريسي', 'بديل التدريسي', 'مسؤول المختبر', 'بديل مسؤول المختبر'],
     expRow: r => [r.name, STAGE[r.stage] || '', r.section || '', planOf(r, 'theory'), planOf(r, 'lab'), r.teacherId ? teacherName(r.teacherId) : '', r.teacherAltId ? teacherName(r.teacherAltId) : '', r.labId ? teacherName(r.labId) : '', r.labAltId ? teacherName(r.labAltId) : ''],
@@ -659,7 +666,7 @@ const MANAGE = {
     cols: [['الاسم', r => esc(r.name)], ['اسم المستخدم', r => esc(r.username)], ['الدور', r => ROLE[r.role] || ''], ['التدريسي المرتبط', r => esc((r.teacherIds && r.teacherIds.length ? r.teacherIds : (r.teacherId ? [r.teacherId] : [])).map(id => teacherName(id) + ' (' + deptName((get('teachers', id) || {}).deptId) + ')').join('، '))], ['القسم', r => esc(deptName(r.deptId))], ['الحالة', r => r.active === false ? '<span class="badge bad">معطّل</span>' : '<span class="badge ok">فعّال</span>']],
     fields: (rec) => [{ key: 'name', label: 'الاسم', required: true }, { key: 'username', label: 'اسم المستخدم (إنجليزي بلا مسافات)', required: true },
       { key: 'password', label: rec ? 'كلمة مرور جديدة (اتركها فارغة لعدم التغيير)' : 'كلمة المرور التي تُسلَّم للمستخدم (6 رموز فأكثر)', type: 'password', required: !rec },
-      { key: 'role', label: 'الدور', type: 'select', required: true, blank: false, options: ['teacher', 'rapporteur', 'head', 'affairs', 'dean', 'admin'].map(r => [r, ROLE[r]]) },
+      { key: 'role', label: 'الدور', type: 'select', required: true, blank: false, options: ['teacher', 'rapporteur', 'head', 'affairs', 'dean', 'kiosk', 'admin'].map(r => [r, ROLE[r]]) },
       { key: 'teacherIds', label: 'ربط بسجلات التدريسي / مسؤول المختبر (للدور الأخير فقط). لتدريسي في أكثر من قسم اختر سجله في كل قسم (Ctrl للاختيار المتعدد)', type: 'multi', options: personOptsAll('') },
       { key: 'active', label: 'الحساب فعّال', type: 'checkbox', def: true }, ...deptField()],
     clean: v => { v.username = v.username.toLowerCase(); if (!v.password) delete v.password; v.teacherIds = v.role === 'teacher' ? (v.teacherIds || []) : []; v.teacherId = v.teacherIds[0] || ''; if (v.role === 'teacher' && v.teacherId) { const t0 = get('teachers', v.teacherId); if (t0) v.deptId = t0.deptId; } if (v.role === 'admin' || v.role === 'affairs' || v.role === 'dean') v.deptId = ''; return v; },
@@ -1132,14 +1139,14 @@ function staffRows() {
     const user = users.find(u => userTeacherIds(u).some(x => ids.includes(x)));
     if (user) linked.add(user.id);
     const f = recs[0];
-    rows.push({ key, name: f.name, kind: user && ['head', 'rapporteur', 'affairs', 'dean'].includes(user.role) ? user.role : (f.kind || 'teacher'), phone: f.phone || '', depts: [...new Set(recs.map(r => r.deptId))], recs, user });
+    rows.push({ key, name: f.name, kind: user && ['head', 'rapporteur', 'affairs', 'dean', 'kiosk'].includes(user.role) ? user.role : (f.kind || 'teacher'), phone: f.phone || '', depts: [...new Set(recs.map(r => r.deptId))], recs, user });
   });
   users.filter(u => !linked.has(u.id)).forEach(u => rows.push({ key: 'u:' + u.id, name: u.name, kind: u.role === 'teacher' ? 'teacher' : u.role, phone: '', depts: u.deptId ? [u.deptId] : [], recs: [], user: u }));
   return rows;
 }
 async function saveStaff(v, row) {
   const admin = isAdmin(), kind = v.kind, name = (v.name || '').trim(), phone = (v.phone || '').trim();
-  const isHead = kind === 'head' || kind === 'rapporteur', isAdm = kind === 'admin' || kind === 'affairs' || kind === 'dean';
+  const isHead = kind === 'head' || kind === 'rapporteur' || kind === 'kiosk', isAdm = kind === 'admin' || kind === 'affairs' || kind === 'dean';
   const depts = isAdm ? [] : (v.depts || []);
   if (!name) throw new Error('اكتب الاسم');
   if (!admin && !['teacher', 'lab', 'tech'].includes(kind)) throw new Error('هذا النوع يضيفه مدير النظام فقط');
@@ -1225,7 +1232,7 @@ function staffForm(row, el) {
 const SCREENS = {
   home: homeScreen, attend: attendScreen, reports: reportsScreen,
   students: manageScreen('students'), subjects: manageScreen('subjects'),
-  staff: staffScreen, departments: manageScreen('departments'), settings: settingsScreen, permissions: permsScreen, idcards: idcardsScreen, followup: followScreen, presence: presenceScreen, timetable: timetableScreen, rooms: roomsScreen, mysched: mySchedScreen, staffatt: staffAttScreen, gate: gateScreen, requests: requestsScreen, tickets: ticketsScreen, alerts: alertsScreen, audit: auditScreen, leaves: manageScreen('leaves'), branches: manageScreen('branches')
+  staff: staffScreen, departments: manageScreen('departments'), settings: settingsScreen, permissions: permsScreen, idcards: idcardsScreen, followup: followScreen, presence: presenceScreen, timetable: timetableScreen, rooms: roomsScreen, mysched: mySchedScreen, staffatt: staffAttScreen, gate: gateScreen, requests: requestsScreen, tickets: ticketsScreen, alerts: alertsScreen, kiosk: kioskScreen, studentapp: studentAppScreen, audit: auditScreen, leaves: manageScreen('leaves'), branches: manageScreen('branches')
 };
 
 /* ---------- الإقلاع ---------- */
@@ -1241,6 +1248,7 @@ onChange(k => {
   await openDB(); await loadAll();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
   const h = location.hash.replace('#', ''); if (SCREENS[h]) route = h;
+  if ((h === 'student' || sLoad()) && !(state.user && !state.locked && h !== 'student')) { SM.on = true; return studentBoot(); }
   if (state.user && !state.locked) { render(); if (state.token) syncNow(); }
   else renderLogin(state.locked ? 'أنهت الإدارة جلستك. سجّل الدخول من جديد.' : '');
 })();

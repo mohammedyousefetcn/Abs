@@ -115,7 +115,7 @@ function mySchedScreen(el) {
   const ck = myCheckins(), last = ck[0], inToday = ck.filter(c => c.date === t);
   el.innerHTML = `${cfg.enabled ? `<div class="card"><h2>تسجيل حضوري</h2>
    <p class="muted">${last ? 'آخر عملية: ' + (last.kind === 'out' ? 'انصراف' : 'حضور') + ' ' + esc(last.date) + ' ' + esc(last.time) + (last.confirmed ? '' : ' — <b style="color:#d97706">غير مؤكد (' + (last.flags || []).map(f => FLAGN[f] || f).join('، ') + ')</b>') : 'لم تسجّل بعد.'}</p>
-   ${cfg.requireCode ? '<label class="f">الرمز المعروض على شاشة الكلية<input id="ckCode" inputmode="numeric" maxlength="6" placeholder="000000" dir="ltr" autocomplete="off"></label>' : ''}
+   ${cfg.requireCode ? '<label class="f">الرمز المعروض على شاشة الكلية<input id="ckCode" maxlength="40" placeholder="000000" dir="ltr" autocomplete="off"></label><button type="button" class="btn ghost" id="ckScan">📷 مسح QR القاعة</button>' : ''}
    <div class="row"><button class="btn" id="ckIn">تسجيل حضور</button><button class="btn ghost" id="ckOut">تسجيل انصراف</button></div>
    <p class="muted">${cfg.requireGeo ? 'سيُطلب إذن الموقع لإثبات وجودك في الكلية. ' : ''}${cfg.block ? 'يُرفض التسجيل عند فشل أي شرط.' : 'عند فشل شرط يُقبل التسجيل لكن بعلامة «غير مؤكد» ترى الإدارة.'}</p>
    ${inToday.length ? '<div class="muted">اليوم: ' + inToday.map(c => (c.kind === 'out' ? 'انصراف ' : 'حضور ') + esc(c.time)).join(' · ') + '</div>' : ''}</div>` : ''}
@@ -134,6 +134,7 @@ function mySchedScreen(el) {
       toast(r.rec.confirmed ? 'تم التسجيل ✔' : 'سُجّل لكن «غير مؤكد»: ' + r.flags.map(f => FLAGN[f] || f).join('، ')); mySchedScreen(el);
     } catch (e) { toast(e.message, true); btn.disabled = false; }
   };
+  if ($('#ckScan')) $('#ckScan').onclick = () => openScanner({ title: 'مسح QR القاعة', hint: 'وجّه الكاميرا نحو الرمز على شاشة القاعة', onCode: code => { const i = $('#ckCode'); if (i) i.value = code; closeModal(); doCk('in'); return 'stop'; } });
   if ($('#ckIn')) { $('#ckIn').onclick = () => doCk('in'); $('#ckOut').onclick = () => doCk('out'); }
 }
 /* ---------- شاشة الحضور (الرمز المتغيّر) والإعداد ---------- */
