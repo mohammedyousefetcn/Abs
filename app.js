@@ -1,24 +1,26 @@
 'use strict';
-const ROLE = { admin: 'مدير النظام', head: 'رئيس القسم', rapporteur: 'مقرر القسم', teacher: 'تدريسي / مسؤول مختبر / فني' };
+const ROLE = { admin: 'مدير النظام', head: 'رئيس القسم', rapporteur: 'مقرر القسم', affairs: 'مسؤول شؤون الطلبة', teacher: 'تدريسي / مسؤول مختبر / فني' };
 const TYPE = { theory: 'نظري', lab: 'عملي' };
 const KIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'فني' };
-const SKIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'فني', head: 'رئيس قسم', rapporteur: 'مقرر قسم', admin: 'مدير النظام' };
+const SKIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'فني', head: 'رئيس قسم', rapporteur: 'مقرر قسم', affairs: 'مسؤول شؤون الطلبة', admin: 'مدير النظام' };
 const STAGE = { 1: 'الأولى', 2: 'الثانية', 3: 'الثالثة', 4: 'الرابعة' };
 const STATUS = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'حضر الساعة الأولى فقط', plast: 'حضر الساعة الأخيرة فقط' };
-const APP_BUILD = '1.3';
+const APP_BUILD = '1.4';
 const BSHORT = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'أول ساعة', plast: 'آخر ساعة' };
 const BADGE = { absent: 'bad', excused: 'exc', pfirst: 'part', plast: 'part' };
 const isPartial = st => st === 'pfirst' || st === 'plast';
 const CFG = window.APP_CONFIG || {};
 const ACTIONS = [['manageStudents', 'إدارة الطلبة (إضافة / تعديل / حذف)'], ['manageTeachers', 'إدارة التدريسيين ومسؤولي المختبرات'], ['manageSubjects', 'إدارة المواد وتخصيصها'],
-  ['recordAttendance', 'تسجيل الغياب'], ['editAttendance', 'تعديل حضور محاضرة مسجّلة سابقاً'], ['deleteAttendance', 'حذف محاضرة مسجّلة'], ['viewAudit', 'عرض سجل التعديلات'], ['manageLeaves', 'إدخال الإجازات (لطالب أو مرحلة أو قسم لفترة من تاريخ إلى تاريخ)'], ['manageBranches', 'إدارة فروع القسم (إضافة / تعديل / حذف)'], ['viewReports', 'عرض التقارير ولوحة المتابعة'], ['exportData', 'تصدير البيانات'], ['importData', 'استيراد البيانات']];
-const ALL_ON = Object.fromEntries(ACTIONS.map(a => [a[0], true]));
+  ['recordAttendance', 'تسجيل الغياب'], ['editAttendance', 'تعديل حضور محاضرة مسجّلة سابقاً'], ['deleteAttendance', 'حذف محاضرة مسجّلة'], ['viewAudit', 'عرض سجل التعديلات'], ['manageLeaves', 'إدخال الإجازات (لطالب أو مرحلة أو قسم لفترة من تاريخ إلى تاريخ)'], ['manageBranches', 'إدارة فروع القسم (إضافة / تعديل / حذف)'], ['viewReports', 'عرض التقارير ولوحة المتابعة'], ['exportData', 'تصدير البيانات'], ['importData', 'استيراد البيانات'], ['printCards', 'تصميم وطباعة هويات الطلبة'], ['forceLogout', 'إنهاء جلسات المستخدمين (إجبارهم على تسجيل الدخول من جديد)']];
+const ALL_ON = Object.fromEntries(ACTIONS.map(a => [a[0], a[0] !== 'forceLogout']));
 const DEFAULT_PERMS = {
   head: ALL_ON,
   rapporteur: Object.assign({}, ALL_ON, { viewAudit: false }),
+  affairs: { viewReports: true, exportData: true, printCards: true },
   teacher: { recordAttendance: true, editAttendance: true, viewReports: true, exportData: true }
 };
-const PERM_ROLES = ['head', 'rapporteur', 'teacher'];
+const PERM_ROLES = ['head', 'rapporteur', 'affairs', 'teacher'];
+const seesAll = () => ['admin', 'affairs'].includes(me().role);
 function can(a) {
   const u = me(); if (!u) return false; if (u.role === 'admin') return true;
   const p = (settings().perms || {})[u.role];
@@ -40,7 +42,7 @@ const subjectName = id => (get('subjects', id) || {}).name || '—';
 const planOf = (s, t) => Number(t === 'lab' ? (s.labCount == null ? 0 : s.labCount) : (s.theoryCount == null ? 15 : s.theoryCount)) || 0;
 const myTIds = () => { const u = me(); const a = (u.teacherIds || []).slice(); if (u.teacherId && !a.includes(u.teacherId)) a.push(u.teacherId); return a; };
 const isMineStaff = ids => ids.some(x => x && myTIds().includes(x));
-const myDepts = () => { const u = me(); if (u.role === 'admin') return live('departments').map(d => d.id); const a = new Set([u.deptId]); live('departments').forEach(d => { if (d.parentId === u.deptId) a.add(d.id); }); return [...a].filter(Boolean); };
+const myDepts = () => { const u = me(); if (u.role === 'admin' || u.role === 'affairs') return live('departments').map(d => d.id); const a = new Set([u.deptId]); live('departments').forEach(d => { if (d.parentId === u.deptId) a.add(d.id); }); return [...a].filter(Boolean); };
 const staffOf = (s, t) => t === 'lab' ? [s.labId, s.labAltId] : [s.teacherId, s.teacherAltId];
 function typesFor(s) {
   const u = me();
@@ -103,7 +105,8 @@ function navItems() {
   if (can('manageTeachers') || isAdmin()) n.push(['staff', 'الكادر والحسابات']);
   if (can('manageSubjects')) n.push(['subjects', 'المواد الدراسية']);
   if (can('manageLeaves')) n.push(['leaves', 'الإجازات']);
-  if (!isAdmin() && can('manageBranches') && !(get('departments', me().deptId) || {}).parentId) n.push(['branches', 'فروع القسم']);
+  if (can('printCards')) n.push(['idcards', 'الهويات']);
+  if (!isAdmin() && me().role !== 'affairs' && can('manageBranches') && !(get('departments', me().deptId) || {}).parentId) n.push(['branches', 'فروع القسم']);
   if (can('viewAudit')) n.push(['audit', 'سجل التعديلات']);
   if (isAdmin()) n.push(['departments', 'الأقسام'], ['permissions', 'تحديد الصلاحيات']);
   n.push(['settings', 'الإعدادات والحساب']);
@@ -132,7 +135,7 @@ function paintSync() {
 function go(r) { route = r; location.hash = r; render(); }
 function render() {
   applyBrand();
-  if (!state.user) return renderLogin();
+  if (!state.user || state.locked) return renderLogin();
   if (!$('#main')) renderShell();
   const titles = Object.fromEntries(navItems());
   if (!titles[route]) route = 'home';
@@ -261,7 +264,7 @@ function cardStart(s, list) {
 }
 function cardScan(raw, list, rerender) {
   const c = att.card; raw = String(raw || '').trim(); if (!raw) return;
-  const st = live('students').find(x => x.cardNo && cardMatch(x.cardNo, raw));
+  const st = live('students').find(x => x.cardNo && cardMatch(x.cardNo, raw)) || live('students').find(x => x.studentNo && String(x.studentNo).trim() === raw);
   if (!st || !list.some(x => x.id === st.id)) {
     beep(false);
     if (st) { c.last = { bad: true, msg: '⚠ ' + st.name + ' — ليس من طلبة هذه المحاضرة' }; c.unk = null; }
@@ -402,8 +405,8 @@ async function attDelete(s) {
 let rf = { type: '', dept: '', stage: '', subject: '', section: '', from: '', to: '', level: '', q: '', limit: 100 };
 function calc(f) {
   const u = me();
-  const dept = f.dept && (u.role === 'admin' || myDepts().includes(f.dept)) ? f.dept : '';
-  const subs = live('subjects').filter(s => (dept ? s.deptId === dept : (u.role === 'admin' || u.role === 'teacher' || myDepts().includes(s.deptId))) && (!f.stage || String(s.stage) === f.stage) && (!f.subject || s.id === f.subject) && (u.role !== 'teacher' || isMineStaff([s.teacherId, s.teacherAltId, s.labId, s.labAltId])));
+  const dept = f.dept && (seesAll() || myDepts().includes(f.dept)) ? f.dept : '';
+  const subs = live('subjects').filter(s => (dept ? s.deptId === dept : (seesAll() || u.role === 'teacher' || myDepts().includes(s.deptId))) && (!f.stage || String(s.stage) === f.stage) && (!f.subject || s.id === f.subject) && (u.role !== 'teacher' || isMineStaff([s.teacherId, s.teacherAltId, s.labId, s.labAltId])));
   const subIds = new Set(subs.map(s => s.id));
   const inRange = d => (!f.from || d >= f.from) && (!f.to || d <= f.to);
   const types = f.type ? [f.type] : ['theory', 'lab'];
@@ -438,7 +441,7 @@ function calc(f) {
 const LEVEL = { ban: ['bad', 'حرمان'], warn: ['warn', 'إنذار'], ok: ['ok', 'سليم'] };
 function reportsScreen(el) {
   const u = me();
-  const dept = rf.dept && (u.role === 'admin' || myDepts().includes(rf.dept)) ? rf.dept : '';
+  const dept = rf.dept && (seesAll() || myDepts().includes(rf.dept)) ? rf.dept : '';
   const subsAll = mySubjects().filter(s => (!dept || s.deptId === dept) && (!rf.stage || String(s.stage) === rf.stage));
   const sections = [...new Set(live('students').filter(x => (!dept || x.deptId === dept) && (!rf.stage || String(x.stage) === rf.stage)).map(x => x.section).filter(Boolean))].sort();
   const C = calc(rf);
@@ -449,7 +452,7 @@ function reportsScreen(el) {
   const totAbs = C.rows.reduce((s, r) => s + r.weighted, 0), totPos = C.rows.reduce((s, r) => s + r.total, 0);
   const warnCnt = C.rows.filter(r => r.level === 'warn' || r.level === 'ban').length;
   el.innerHTML = `<div class="filters">
-   ${u.role === 'admin' ? `<select id="fDept"><option value="">كل الأقسام</option>${live('departments').map(d => `<option value="${d.id}"${d.id === rf.dept ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select>` : ''}
+   ${seesAll() ? `<select id="fDept"><option value="">كل الأقسام</option>${live('departments').map(d => `<option value="${d.id}"${d.id === rf.dept ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select>` : ''}
    <select id="fType"><option value="">نظري وعملي</option><option value="theory"${rf.type === 'theory' ? ' selected' : ''}>نظري فقط</option><option value="lab"${rf.type === 'lab' ? ' selected' : ''}>عملي فقط</option></select>
    <select id="fStage"><option value="">كل المراحل</option>${optStages().map(o => `<option value="${o[0]}"${o[0] === rf.stage ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>
    <select id="fSub"><option value="">كل المواد</option>${subsAll.map(s => `<option value="${s.id}"${s.id === rf.subject ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
@@ -551,7 +554,7 @@ function printReport(C, rows) {
   const totAbs = C.rows.reduce((n, r) => n + r.weighted, 0), totPos = C.rows.reduce((n, r) => n + r.total, 0);
   const bad = C.rows.filter(r => r.level === 'warn' || r.level === 'ban').sort((a, b) => b.pct - a.pct);
   const filt = [rf.dept && deptName(rf.dept), rf.stage && 'المرحلة ' + STAGE[rf.stage], rf.subject && subjectName(rf.subject), rf.section && 'شعبة ' + rf.section, rf.type && TYPE[rf.type], rf.from && 'من ' + rf.from, rf.to && 'إلى ' + rf.to].filter(Boolean).join(' · ') || 'كل البيانات';
-  const dept = rf.dept ? deptName(rf.dept) : (u.role === 'admin' ? '' : deptName(u.deptId));
+  const dept = rf.dept ? deptName(rf.dept) : (seesAll() ? '' : deptName(u.deptId));
   printHtml('تقرير الغياب', `<div class="hd"><img src="${esc(brand().logo || new URL('logo.png', location.href).href)}" onerror="this.remove()"><div><h1>${esc(brand().university || '')} — ${esc(brand().college || '')}</h1><p>تقرير الغياب الرسومي ${dept ? '— ' + esc(dept) : ''}</p><p>${esc(filt)} · تاريخ الإصدار ${today()}</p></div></div>
   <div class="kp"><div><b>${C.sessions.length}</b>محاضرات مسجلة</div><div><b>${+totAbs.toFixed(1)}</b>إجمالي الغيابات (موزون)</div><div><b>${totPos ? (totAbs / totPos * 100).toFixed(1) : 0}%</b>نسبة الغياب العامة</div><div><b>${bad.length}</b>إنذار/حرمان</div></div>
   <div class="ch"><h2>نسبة الغياب حسب المادة</h2>${subs.length ? svgBars(subs) : '<p>لا بيانات</p>'}</div>
@@ -646,10 +649,10 @@ const MANAGE = {
     cols: [['الاسم', r => esc(r.name)], ['اسم المستخدم', r => esc(r.username)], ['الدور', r => ROLE[r.role] || ''], ['التدريسي المرتبط', r => esc((r.teacherIds && r.teacherIds.length ? r.teacherIds : (r.teacherId ? [r.teacherId] : [])).map(id => teacherName(id) + ' (' + deptName((get('teachers', id) || {}).deptId) + ')').join('، '))], ['القسم', r => esc(deptName(r.deptId))], ['الحالة', r => r.active === false ? '<span class="badge bad">معطّل</span>' : '<span class="badge ok">فعّال</span>']],
     fields: (rec) => [{ key: 'name', label: 'الاسم', required: true }, { key: 'username', label: 'اسم المستخدم (إنجليزي بلا مسافات)', required: true },
       { key: 'password', label: rec ? 'كلمة مرور جديدة (اتركها فارغة لعدم التغيير)' : 'كلمة المرور التي تُسلَّم للمستخدم (6 رموز فأكثر)', type: 'password', required: !rec },
-      { key: 'role', label: 'الدور', type: 'select', required: true, blank: false, options: ['teacher', 'rapporteur', 'head', 'admin'].map(r => [r, ROLE[r]]) },
+      { key: 'role', label: 'الدور', type: 'select', required: true, blank: false, options: ['teacher', 'rapporteur', 'head', 'affairs', 'admin'].map(r => [r, ROLE[r]]) },
       { key: 'teacherIds', label: 'ربط بسجلات التدريسي / مسؤول المختبر (للدور الأخير فقط). لتدريسي في أكثر من قسم اختر سجله في كل قسم (Ctrl للاختيار المتعدد)', type: 'multi', options: personOptsAll('') },
       { key: 'active', label: 'الحساب فعّال', type: 'checkbox', def: true }, ...deptField()],
-    clean: v => { v.username = v.username.toLowerCase(); if (!v.password) delete v.password; v.teacherIds = v.role === 'teacher' ? (v.teacherIds || []) : []; v.teacherId = v.teacherIds[0] || ''; if (v.role === 'teacher' && v.teacherId) { const t0 = get('teachers', v.teacherId); if (t0) v.deptId = t0.deptId; } if (v.role === 'admin') v.deptId = ''; return v; },
+    clean: v => { v.username = v.username.toLowerCase(); if (!v.password) delete v.password; v.teacherIds = v.role === 'teacher' ? (v.teacherIds || []) : []; v.teacherId = v.teacherIds[0] || ''; if (v.role === 'teacher' && v.teacherId) { const t0 = get('teachers', v.teacherId); if (t0) v.deptId = t0.deptId; } if (v.role === 'admin' || v.role === 'affairs') v.deptId = ''; return v; },
     lockSelf: true, perm: 'admin', needDept: true,
     expHead: ['الاسم', 'اسم المستخدم', 'كلمة المرور', 'الدور', 'التدريسي المرتبط'], expRow: r => [r.name, r.username, '', ROLE[r.role] || r.role, r.teacherId ? teacherName(r.teacherId) : ''],
     impHelp: 'الأعمدة بالترتيب: <b>الاسم، اسم المستخدم، كلمة المرور (6 رموز فأكثر)، الدور (تدريسي / مسؤول مختبر → «تدريسي / مسؤول مختبر»، رئيس القسم، مقرر القسم، مدير النظام)، اسم التدريسي أو مسؤول المختبر المرتبط</b>.'
@@ -824,7 +827,7 @@ function readFileText(f) {
   });
 }
 const parseKind = s => /مختبر|lab/i.test(String(s)) ? 'lab' : 'teacher';
-const parseRole = s => { s = String(s || '').trim(); if (['admin', 'head', 'rapporteur', 'teacher'].includes(s)) return s; if (/مدير/.test(s)) return 'admin'; if (/رئيس/.test(s)) return 'head'; if (/مقرر/.test(s)) return 'rapporteur'; return 'teacher'; };
+const parseRole = s => { s = String(s || '').trim(); if (['admin', 'head', 'rapporteur', 'affairs', 'teacher'].includes(s)) return s; if (/شؤون|شئون/.test(s)) return 'affairs'; if (/مدير/.test(s)) return 'admin'; if (/رئيس/.test(s)) return 'head'; if (/مقرر/.test(s)) return 'rapporteur'; return 'teacher'; };
 const personId = (name, deptId) => { const n = String(name || '').trim(); if (!n) return ''; const t = live('teachers').find(x => (!deptId || x.deptId === deptId) && x.name === n); return t ? t.id : ''; };
 
 const IMPORTERS = {
@@ -849,7 +852,7 @@ const IMPORTERS = {
   },
   staff: async (rows, deptId) => {
     if (rows.length && /الاسم|name/i.test(rows[0][0])) rows = rows.slice(1);
-    const kindOf = t => { t = String(t || ''); if (/مدير/.test(t)) return 'admin'; if (/رئيس/.test(t)) return 'head'; if (/مقرر/.test(t)) return 'rapporteur'; if (/فني/.test(t)) return 'tech'; if (/مختبر|lab/i.test(t)) return 'lab'; return 'teacher'; };
+    const kindOf = t => { t = String(t || ''); if (/شؤون|شئون/.test(t)) return 'affairs'; if (/مدير/.test(t)) return 'admin'; if (/رئيس/.test(t)) return 'head'; if (/مقرر/.test(t)) return 'rapporteur'; if (/فني/.test(t)) return 'tech'; if (/مختبر|lab/i.test(t)) return 'lab'; return 'teacher'; };
     let count = 0, skipped = 0; const why = [];
     for (const r of rows) {
       const name = (r[0] || '').trim(); if (!name) { skipped++; continue; }
@@ -903,7 +906,7 @@ const IMPORTERS = {
       if (!name || !username || pw.length < 6 || exist.has(username)) { skipped++; return; }
       let tid = '', dep = deptId;
       if (role === 'teacher') { const t = live('teachers').find(x => x.name === (r[4] || '').trim()); if (!t) { skipped++; return; } tid = t.id; dep = t.deptId; }
-      if (role === 'admin') dep = '';
+      if (role === 'admin' || role === 'affairs') dep = '';
       exist.add(username);
       recs.push({ id: uid('u'), name, username, password: pw, role, teacherId: tid, deptId: dep, active: true, deleted: false });
     });
@@ -1017,9 +1020,11 @@ function settingsScreen(el) {
   ${isAdmin() ? `<div class="card"><h2>حدود الإنذار والحرمان</h2><form id="sForm"><div class="row"><label class="f grow">نسبة الإنذار %<input name="warnPct" type="number" min="1" max="100" value="${S.warnPct}"></label><label class="f grow">نسبة الحرمان %<input name="banPct" type="number" min="1" max="100" value="${S.banPct}"></label><label class="f grow">وزن «حضر الساعة الأولى/الأخيرة فقط» (0.5 = نصف غياب)<input name="pw" type="number" min="0" max="1" step="0.1" value="${S.partialWeight}"></label></div>
    <button class="btn">حفظ</button></form><p class="muted">القيم الافتراضية للتجربة؛ عدّلها حسب تعليمات الكلية.</p></div>` : ''}
   ${isAdmin() ? brandCard() : ''}
+  ${can('forceLogout') ? '<div class="card"><h2>إنهاء جلسات المستخدمين</h2><p class="muted">يختار المسؤول من يُطلب منهم تسجيل الدخول من جديد (على كل أجهزتهم). بياناتهم غير المرفوعة تبقى محفوظة وتُرفع بعد دخولهم. يتطلب اتصالاً بالإنترنت.</p><button class="btn" id="sForce">اختيار المستخدمين…</button></div>' : ''}
   ${isAdmin() ? '<div class="card"><h2>تصفير البرنامج</h2><p class="muted">يحذف كل البيانات ويعيد البرنامج فارغاً. يطلب كلمة مرور مدير النظام مرة أخرى.</p><button class="btn d" id="sReset" style="background:#dc2626">تصفير البرنامج كاملاً</button></div>' : ''}
   <div class="card"><h2>حول التطبيق</h2><p>${esc(brand().university || '')} — ${esc(brand().college || '')}<br>نظام متابعة غيابات الطلبة (يعمل بدون إنترنت)<br>تصميم وتطوير: <b>${esc(CFG.AUTHOR || '')}</b><br><span dir="ltr">${esc(CFG.AUTHOR_EMAIL || '')}</span><br>${waLink()}<br>الإصدار ${esc(APP_BUILD)}</p>${CFG.VERSION !== APP_BUILD ? '<p style="color:#dc2626;font-weight:bold">⚠ ملف config.js قديم أو ناقص (رقمه ' + esc(CFG.VERSION || '؟') + '). أعد رفع كل ملفات مجلد app إلى GitHub.</p>' : ''}</div>`;
   if (isAdmin()) { bindBrand(); $('#sReset').onclick = resetAllModal; }
+  if ($('#sForce')) $('#sForce').onclick = forceLogoutModal;
   $('#sNow').onclick = () => syncNow(true);
   $('#sFull').onclick = async () => { state.since = 0; await metaSet('since', 0); await syncNow(true); toast('تمت إعادة التنزيل'); };
   $('#sRe').onclick = () => { $('#app').innerHTML = ''; renderLogin(); };
@@ -1051,6 +1056,20 @@ function settingsScreen(el) {
     await saveRec('settings', Object.assign({ id: 'main', deleted: false }, get('settings', 'main'), { warnPct: w, banPct: b, partialWeight: pw >= 0 && pw <= 1 ? pw : 0.5 })); toast('تم الحفظ');
   };
 }
+function forceLogoutModal() {
+  const users = live('users').filter(u => u.id !== me().id && (isAdmin() || u.role !== 'admin')).sort(byName);
+  if (!users.length) return toast('لا يوجد مستخدمون آخرون ضمن نطاقك', true);
+  openForm({ title: 'إنهاء جلسات المستخدمين', values: {},
+    fields: [{ key: 'all', label: 'الجميع (عدا حسابي)', type: 'checkbox' }, { key: 'ids', label: 'أو اختر المستخدمين', type: 'checks', options: users.map(u => [u.id, u.name + ' — ' + (ROLE[u.role] || '') + ' (' + u.username + ')']) }],
+    onSave: async v => {
+      if (!v.all && !(v.ids || []).length) throw new Error('اختر مستخدماً أو «الجميع»');
+      if (!navigator.onLine) throw new Error('يلزم اتصال بالإنترنت');
+      if (!confirm(v.all ? 'سيُطلب من جميع المستخدمين تسجيل الدخول من جديد. متابعة؟' : 'إنهاء جلسات ' + v.ids.length + ' مستخدم؟')) return false;
+      const r = await api('forceLogout', { userIds: v.ids || [], all: !!v.all });
+      if (!r.ok) throw new Error(r.error || 'فشل');
+      toast('تم إنهاء جلسات ' + r.count + ' مستخدم. سيُطلب منهم الدخول عند أول مزامنة.');
+    } });
+}
 const paintText = () => ({ ok: 'متزامن', pending: state.pending + ' بانتظار الرفع', syncing: 'جارٍ المزامنة', offline: 'بدون اتصال', error: state.error || 'خطأ', idle: 'جاهز' }[state.status] || '');
 
 /* ---------- صفحة تحديد الصلاحيات ---------- */
@@ -1073,7 +1092,7 @@ function permsScreen(el) {
 }
 
 /* ---------- سجل التعديلات ---------- */
-const AUDIT_ACT = { record: 'تسجيل محاضرة', edit: 'تعديل حضور', delete: 'حذف محاضرة', 'user-add': 'إضافة مستخدم', 'user-edit': 'تعديل مستخدم', 'user-delete': 'حذف مستخدم', settings: 'تعديل الإعدادات/الصلاحيات', 'leave-add': 'إضافة إجازة', 'leave-edit': 'تعديل إجازة', 'leave-delete': 'حذف إجازة' };
+const AUDIT_ACT = { record: 'تسجيل محاضرة', edit: 'تعديل حضور', delete: 'حذف محاضرة', 'user-add': 'إضافة مستخدم', 'user-edit': 'تعديل مستخدم', 'user-delete': 'حذف مستخدم', settings: 'تعديل الإعدادات/الصلاحيات', 'leave-add': 'إضافة إجازة', 'leave-edit': 'تعديل إجازة', 'leave-delete': 'حذف إجازة', 'logout-force': 'إنهاء جلسات مستخدمين' };
 let af = { act: '', q: '', limit: 100 };
 function auditScreen(el) {
   const all = live('audit').sort((a, b) => b.at - a.at);
@@ -1103,14 +1122,14 @@ function staffRows() {
     const user = users.find(u => userTeacherIds(u).some(x => ids.includes(x)));
     if (user) linked.add(user.id);
     const f = recs[0];
-    rows.push({ key, name: f.name, kind: user && ['head', 'rapporteur'].includes(user.role) ? user.role : (f.kind || 'teacher'), phone: f.phone || '', depts: [...new Set(recs.map(r => r.deptId))], recs, user });
+    rows.push({ key, name: f.name, kind: user && ['head', 'rapporteur', 'affairs'].includes(user.role) ? user.role : (f.kind || 'teacher'), phone: f.phone || '', depts: [...new Set(recs.map(r => r.deptId))], recs, user });
   });
   users.filter(u => !linked.has(u.id)).forEach(u => rows.push({ key: 'u:' + u.id, name: u.name, kind: u.role === 'teacher' ? 'teacher' : u.role, phone: '', depts: u.deptId ? [u.deptId] : [], recs: [], user: u }));
   return rows;
 }
 async function saveStaff(v, row) {
   const admin = isAdmin(), kind = v.kind, name = (v.name || '').trim(), phone = (v.phone || '').trim();
-  const isHead = kind === 'head' || kind === 'rapporteur', isAdm = kind === 'admin';
+  const isHead = kind === 'head' || kind === 'rapporteur', isAdm = kind === 'admin' || kind === 'affairs';
   const depts = isAdm ? [] : (v.depts || []);
   if (!name) throw new Error('اكتب الاسم');
   if (!admin && !['teacher', 'lab', 'tech'].includes(kind)) throw new Error('هذا النوع يضيفه مدير النظام فقط');
@@ -1133,7 +1152,7 @@ async function saveStaff(v, row) {
       if (v.password && String(v.password).length < 6) throw new Error('كلمة المرور 6 رموز فأكثر');
       const me0 = row && row.user;
       if (live('users').some(u => u.username === uname && (!me0 || u.id !== me0.id))) throw new Error('اسم المستخدم مستخدم مسبقاً');
-      const role = isAdm ? 'admin' : (isHead ? kind : 'teacher');
+      const role = isAdm ? kind : (isHead ? kind : 'teacher');
       if (me0 && me0.id === me().id && (role !== 'admin' || v.active === false)) throw new Error('لا يمكنك تغيير دور حسابك أو تعطيله');
       const keepDept = me0 && depts.includes(me0.deptId) ? me0.deptId : depts[0];
       user = Object.assign({}, me0 || { id: uid('u'), deleted: false }, { name, username: uname, role, active: v.active !== false, deptId: isAdm ? '' : keepDept, teacherIds: recsOut.map(r => r.id), teacherId: recsOut.length ? recsOut[0].id : '' });
@@ -1196,7 +1215,7 @@ function staffForm(row, el) {
 const SCREENS = {
   home: homeScreen, attend: attendScreen, reports: reportsScreen,
   students: manageScreen('students'), subjects: manageScreen('subjects'),
-  staff: staffScreen, departments: manageScreen('departments'), settings: settingsScreen, permissions: permsScreen, audit: auditScreen, leaves: manageScreen('leaves'), branches: manageScreen('branches')
+  staff: staffScreen, departments: manageScreen('departments'), settings: settingsScreen, permissions: permsScreen, idcards: idcardsScreen, audit: auditScreen, leaves: manageScreen('leaves'), branches: manageScreen('branches')
 };
 
 /* ---------- الإقلاع ---------- */
@@ -1204,6 +1223,7 @@ onChange(k => {
   if (k === 'status') return paintSync();
   if (k === 'auth') { state.error = 'انتهت الجلسة - أعد تسجيل الدخول من الإعدادات'; setStatus('error'); return toast('انتهت الجلسة. يمكنك متابعة العمل بدون إنترنت، وأعد تسجيل الدخول من «الإعدادات» لرفع بياناتك.', true); }
   if (k === 'logout') return renderLogin();
+  if (k === 'revoked') return renderLogin('أنهت الإدارة جلستك. سجّل الدخول من جديد (بياناتك غير المرفوعة محفوظة وستُرفع بعد الدخول).');
   if (k === 'remote' && state.user && !modalOpen && route !== 'attend') render();
   if (k === 'local') paintSync();
 });
@@ -1211,6 +1231,6 @@ onChange(k => {
   await openDB(); await loadAll();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
   const h = location.hash.replace('#', ''); if (SCREENS[h]) route = h;
-  if (state.user) { render(); if (state.token) syncNow(); }
-  else renderLogin();
+  if (state.user && !state.locked) { render(); if (state.token) syncNow(); }
+  else renderLogin(state.locked ? 'أنهت الإدارة جلستك. سجّل الدخول من جديد.' : '');
 })();

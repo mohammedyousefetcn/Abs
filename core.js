@@ -1,7 +1,7 @@
 'use strict';
 /* النواة: التخزين المحلي (IndexedDB) + قائمة الانتظار + المزامنة مع Apps Script */
 const TABLES = ['departments', 'teachers', 'subjects', 'students', 'sessions', 'absences', 'users', 'settings', 'audit', 'leaves'];
-const state = { apiUrl: '', token: '', user: null, since: 0, epoch: '', offset: 0, pending: 0, status: 'idle', lastSync: 0, error: '' };
+const state = { locked: false, apiUrl: '', token: '', user: null, since: 0, epoch: '', offset: 0, pending: 0, status: 'idle', lastSync: 0, error: '' };
 const DB = {};
 TABLES.forEach(t => DB[t] = new Map());
 let idb = null;
@@ -45,7 +45,7 @@ const metaSet = (k, v) => txMulti(['meta'], 'readwrite', st => { st.meta.put({ k
 async function loadAll() {
   for (const t of TABLES) { DB[t] = new Map((await dbAll(t)).map(r => [r.id, r])); }
   const s = await metaGet('session');
-  if (s) { state.token = s.token; state.user = s.user; }
+  if (s) { state.token = s.token; state.user = s.user; state.locked = !!s.locked; }
   state.apiUrl = (window.APP_CONFIG && window.APP_CONFIG.API_URL) || (await metaGet('apiUrl')) || '';
   state.since = (await metaGet('since')) || 0;
   state.epoch = (await metaGet('epoch')) || '';
@@ -98,7 +98,7 @@ async function login(username, password) {
     if (state.pending && !confirm('توجد تعديلات غير مزامَنة لمستخدم آخر وستُحذف. متابعة؟')) throw new Error('أُلغي الدخول');
     await wipeLocal();
   }
-  state.token = res.token; state.user = res.user;
+  state.token = res.token; state.user = res.user; state.locked = false;
   await metaSet('session', { token: res.token, user: res.user });
   emit('login');
   syncNow();
@@ -141,6 +141,7 @@ async function syncNow(force) {
       const outbox = (await dbAll('outbox')).slice(0, 400);
       const res = await api('sync', { since: state.since, epoch: state.epoch, ops: outbox.map(o => ({ table: o.table, rec: o.rec })) });
       if (!res.ok) {
+        if (res.code === 'auth' && res.revoked) { state.token = ''; state.locked = true; await metaSet('session', { token: '', user: state.user, locked: true }); emit('revoked'); return; }
         if (res.code === 'auth') { state.token = ''; await metaSet('session', { token: '', user: state.user }); emit('auth'); return; }
         throw new Error(res.error || 'فشلت المزامنة');
       }
