@@ -138,3 +138,7 @@ html,body{overflow-x:hidden}
 .clast{margin-top:8px;padding:10px;border-radius:8px;background:#e8f5e9;font-weight:700;text-align:center}
 .clast.bad{background:#fdecea;color:#b3261e}
 .cunk{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+
+th.sa::after{content:' ▲';font-size:.7em;opacity:.7}
+th.sd::after{content:' ▼';font-size:.7em;opacity:.7}
+th[data-sort-armed]{user-select:none}

@@ -1,11 +1,11 @@
 'use strict';
-const ROLE = { admin: 'مدير النظام', head: 'رئيس القسم', rapporteur: 'مقرر القسم', affairs: 'مسؤول شؤون الطلبة', dean: 'عميد الكلية', kiosk: 'شاشة قاعة', teacher: 'تدريسي / مسؤول مختبر / فني' };
+const ROLE = { admin: 'مدير النظام', head: 'رئيس القسم', rapporteur: 'مقرر القسم', affairs: 'مسؤول شؤون الطلبة', dean: 'عميد الكلية', branchhead: 'رئيس فرع', asst_sci: 'معاون العميد للشؤون العلمية', asst_adm: 'معاون العميد للشؤون الإدارية', asst_stu: 'معاون العميد لشؤون الطلبة', kiosk: 'شاشة قاعة', teacher: 'تدريسي / مسؤول مختبر / فني' };
 const TYPE = { theory: 'نظري', lab: 'عملي' };
 const KIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'فني' };
-const SKIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'فني', head: 'رئيس قسم', rapporteur: 'مقرر قسم', affairs: 'مسؤول شؤون الطلبة', dean: 'عميد الكلية', kiosk: 'شاشة قاعة (QR)', admin: 'مدير النظام' };
+const SKIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'فني', head: 'رئيس قسم', rapporteur: 'مقرر قسم', affairs: 'مسؤول شؤون الطلبة', dean: 'عميد الكلية', branchhead: 'رئيس فرع', asst_sci: 'معاون العميد للشؤون العلمية', asst_adm: 'معاون العميد للشؤون الإدارية', asst_stu: 'معاون العميد لشؤون الطلبة', kiosk: 'شاشة قاعة (QR)', admin: 'مدير النظام' };
 const STAGE = { 1: 'الأولى', 2: 'الثانية', 3: 'الثالثة', 4: 'الرابعة' };
 const STATUS = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'حضر الساعة الأولى فقط', plast: 'حضر الساعة الأخيرة فقط' };
-const APP_BUILD = '1.7';
+const APP_BUILD = '1.8';
 const BSHORT = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'أول ساعة', plast: 'آخر ساعة' };
 const BADGE = { absent: 'bad', excused: 'exc', pfirst: 'part', plast: 'part' };
 const isPartial = st => st === 'pfirst' || st === 'plast';
@@ -18,10 +18,16 @@ const DEFAULT_PERMS = {
   rapporteur: Object.assign({}, ALL_ON, { viewAudit: false, approveRequests: false, viewCheckins: false }),
   affairs: { viewReports: true, exportData: true, printCards: true, manageStudentApp: true },
   dean: { viewReports: true, exportData: true, followTeachers: true, viewPresence: true, viewCheckins: true, approveRequests: true },
+  branchhead: ALL_ON,
+  asst_sci: { viewReports: true, exportData: true, followTeachers: true, viewPresence: true, viewCheckins: true, manageSchedule: true, approveRequests: true, manageSubjects: true, manageTeachers: true },
+  asst_adm: { viewReports: true, followTeachers: true, viewPresence: true, viewCheckins: true, approveRequests: true, manageTickets: true, manageCheckin: true, showGate: true, manageTeachers: true },
+  asst_stu: { viewReports: true, exportData: true, printCards: true, manageStudentApp: true, manageStudents: true, manageLeaves: true, approveRequests: true },
   teacher: { recordAttendance: true, editAttendance: true, viewReports: true, exportData: true }
 };
-const PERM_ROLES = ['head', 'rapporteur', 'affairs', 'dean', 'teacher'];
-const seesAll = () => ['admin', 'affairs', 'dean'].includes(me().role);
+const PERM_ROLES = ['head', 'branchhead', 'rapporteur', 'affairs', 'dean', 'asst_sci', 'asst_adm', 'asst_stu', 'teacher'];
+const WIDE_ROLES = ['affairs', 'dean', 'asst_sci', 'asst_adm', 'asst_stu'];
+const isWide = () => WIDE_ROLES.includes(me().role);
+const seesAll = () => me().role === 'admin' || isWide();
 function can(a) {
   const u = me(); if (!u) return false; if (u.role === 'admin') return true;
   const p = (settings().perms || {})[u.role];
@@ -36,14 +42,38 @@ const me = () => state.user;
 const isAdmin = () => me().role === 'admin';
 const canUsers = () => me().role === 'admin';
 const normName = s => String(s || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim().toLowerCase();
-const dupDept = o => live('departments').some(d => d.id !== o.id && String(d.parentId || '') === String(o.parentId || '') && normName(d.name) === normName(o.name));
+/* ---------- صور الطلبة ---------- */
+const photoOf = st => ((get('photos', st.id) || {}).data) || st.photo || '';
+/** يقصّ الصورة 3:4 ويصغّرها إلى JPEG أقل من ~40 ألف حرف (حد خلية الجدول) */
+function shrinkPhoto(file) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const W = 240, H = 320, c = document.createElement('canvas'); c.width = W; c.height = H;
+      const k = Math.max(W / img.width, H / img.height), w = img.width * k, h = img.height * k;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+      for (let q = .8; q >= .3; q -= .1) { const d = c.toDataURL('image/jpeg', q); if (d.length <= 40000) return res(d); }
+      rej(new Error('الصورة معقّدة جداً'));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('تعذّر قراءة الصورة')); };
+    img.src = url;
+  });
+}
+const pickFile = cb => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = () => i.files[0] && cb(i.files[0]); i.click(); };
+async function setPhoto(st, file, locked) {
+  const data = await shrinkPhoto(file);
+  await saveRecs('photos', [{ id: st.id, deptId: st.deptId, data, locked: locked !== false, by: 'staff', deleted: false }]);
+}
+const photoCell = r => { const p = get('photos', r.id), has = !!(p && p.data) || !!r.photo; return can('manageStudents') ? `<span class="phc">${has ? `<img src="${esc(photoOf(r))}" alt="" style="width:30px;height:40px;object-fit:cover;border-radius:3px;vertical-align:middle">` : ''}<button class="btn ghost sm" data-ph="${r.id}" title="رفع أو تغيير الصورة">📷</button>${p && p.by === 'student' && !p.locked ? `<button class="btn ghost sm" data-phok="${r.id}" title="اعتماد صورة الطالب (يمنعه من تغييرها)">✔ اعتماد</button>` : ''}${p && p.data ? `<button class="btn ghost sm" data-phx="${r.id}" title="حذف الصورة">✖</button>` : ''}</span>` : (has ? `<img src="${esc(photoOf(r))}" alt="" style="width:30px;height:40px;object-fit:cover;border-radius:3px">` : ''); };
+const dupDept = o => live('departments').some(d => d.id !== o.id && String(d.parentId || '') === String(o.parentId || '') && String(d.collegeId || '') === String(o.collegeId || '') && normName(d.name) === normName(o.name));
 const deptName = id => (get('departments', id) || {}).name || '—';
 const teacherName = id => (get('teachers', id) || {}).name || '—';
 const subjectName = id => (get('subjects', id) || {}).name || '—';
 const planOf = (s, t) => Number(t === 'lab' ? (s.labCount == null ? 0 : s.labCount) : (s.theoryCount == null ? 15 : s.theoryCount)) || 0;
 const myTIds = () => { const u = me(); const a = (u.teacherIds || []).slice(); if (u.teacherId && !a.includes(u.teacherId)) a.push(u.teacherId); return a; };
 const isMineStaff = ids => ids.some(x => x && myTIds().includes(x));
-const myDepts = () => { const u = me(); if (u.role === 'admin' || u.role === 'affairs' || u.role === 'dean') return live('departments').map(d => d.id); const a = new Set([u.deptId]); live('departments').forEach(d => { if (d.parentId === u.deptId) a.add(d.id); }); return [...a].filter(Boolean); };
+const myDepts = () => { const u = me(); if (u.role === 'admin') return live('departments').map(d => d.id); if (isWide()) return live('departments').filter(d => !u.collegeId || d.collegeId === u.collegeId).map(d => d.id); const a = new Set([u.deptId]); live('departments').forEach(d => { if (d.parentId === u.deptId) a.add(d.id); }); return [...a].filter(Boolean); };
 const staffOf = (s, t) => t === 'lab' ? [s.labId, s.labAltId] : [s.teacherId, s.teacherAltId];
 function typesFor(s) {
   const u = me();
@@ -119,9 +149,9 @@ function navItems() {
   if (can('manageStudentApp')) n.push(['studentapp', 'تطبيق الطالب']);
   if (!isAdmin()) n.push(['requests', 'الطلبات']);
   n.push(['tickets', 'الأعطال والصيانة'], ['alerts', 'التنبيهات']);
-  if (!isAdmin() && !['affairs','dean'].includes(me().role) && can('manageBranches') && !(get('departments', me().deptId) || {}).parentId) n.push(['branches', 'فروع القسم']);
+  if (!isAdmin() && !isWide() && me().role !== 'branchhead' && can('manageBranches') && !(get('departments', me().deptId) || {}).parentId) n.push(['branches', 'فروع القسم']);
   if (can('viewAudit')) n.push(['audit', 'سجل التعديلات']);
-  if (isAdmin()) n.push(['departments', 'الأقسام'], ['permissions', 'تحديد الصلاحيات']);
+  if (isAdmin()) n.push(['universities', 'الجامعات'], ['colleges', 'الكليات'], ['departments', 'الأقسام والفروع'], ['permissions', 'تحديد الصلاحيات']);
   n.push(['settings', 'الإعدادات والحساب']);
   return n;
 }
@@ -592,7 +622,8 @@ function downloadCsv(name, rows) {
 }
 
 /* ---------- شاشات الإدارة العامة ---------- */
-const deptOpts = () => live('departments').filter(d => isAdmin() || myDepts().includes(d.id)).sort(byName).map(d => [d.id, d.name]);
+const collegeName = id => (get('colleges', id) || {}).name || '';
+const deptOpts = () => { const many = live('colleges').length > 1; return live('departments').filter(d => isAdmin() || myDepts().includes(d.id)).sort(byName).map(d => [d.id, d.name + (many && d.collegeId && !d.parentId ? ' — ' + collegeName(d.collegeId) : '') + (d.parentId ? ' (فرع)' : '')]); };
 const personOpts = (kind, deptId) => live('teachers').filter(t => (!deptId || t.deptId === deptId) && (!kind || (kind === 'lab' ? ['lab', 'tech'].includes(t.kind) : (t.kind || 'teacher') === kind))).sort(byName).map(t => [t.id, deptId ? t.name : t.name + ' — ' + deptName(t.deptId)]);
 const personOptsAll = deptId => live('teachers').filter(t => !deptId || t.deptId === deptId).sort(byName).map(t => [t.id, t.name + ' (' + KIND[t.kind || 'teacher'] + ') — ' + deptName(t.deptId)]);
 const multiDept = () => isAdmin() || myDepts().length > 1;
@@ -603,7 +634,7 @@ const STAFF_IMP = { title: 'الكادر', impHelp: 'الأعمدة بالترت
 const MANAGE = {
   students: {
     title: 'طالب', table: 'students', stageFilter: true,
-    cols: [['الاسم', r => esc(r.name)], ['الرقم الجامعي', r => esc(r.studentNo || '')], ['البطاقة', r => r.cardNo ? '📇' : ''], ['المرحلة', r => STAGE[r.stage] || ''], ['الشعبة', r => esc(r.section || '')], ['القسم', r => esc(deptName(r.deptId))]],
+    cols: [['الاسم', r => esc(r.name)], ['الصورة', photoCell], ['الرقم الجامعي', r => esc(r.studentNo || '')], ['البطاقة', r => r.cardNo ? '📇' : ''], ['المرحلة', r => STAGE[r.stage] || ''], ['الشعبة', r => esc(r.section || '')], ['القسم', r => esc(deptName(r.deptId))]],
     fields: () => [{ key: 'name', label: 'اسم الطالب', required: true }, { key: 'studentNo', label: 'الرقم الجامعي (اختياري)' }, { key: 'cardNo', label: 'رقم البطاقة (اختياري — اضغط داخل الحقل ومرّر البطاقة على القارئ)' }, { key: 'stage', label: 'المرحلة', type: 'select', options: optStages(), required: true, blank: false }, { key: 'section', label: 'الشعبة (A, B …)' }, ...deptField()],
     clean: v => { v.stage = Number(v.stage); return v; }, perm: 'manageStudents',
     expHead: ['الاسم', 'المرحلة', 'الشعبة', 'الرقم الجامعي', 'رقم البطاقة'], expRow: r => [r.name, STAGE[r.stage] || '', r.section || '', r.studentNo || '', r.cardNo || ''],
@@ -652,24 +683,40 @@ const MANAGE = {
   branches: {
     title: 'فرع', table: 'departments', noDept: true, rowFilter: r => r.parentId === me().deptId,
     cols: [['الفرع', r => esc(r.name)], ['يتبع', r => esc(deptName(r.parentId) !== '—' ? deptName(r.parentId) : deptName(me().deptId))]], fields: () => [{ key: 'name', label: 'اسم الفرع', required: true }], validate: o => { if (dupDept(o)) throw new Error('يوجد فرع بنفس الاسم'); },
-    clean: v => { v.parentId = me().deptId; return v; }, perm: 'manageBranches', expHead: ['الفرع'], expRow: r => [r.name], impHelp: ''
+    clean: v => { v.parentId = me().deptId; v.collegeId = (get('departments', me().deptId) || {}).collegeId || ''; return v; }, perm: 'manageBranches', expHead: ['الفرع'], expRow: r => [r.name], impHelp: ''
+  },
+  universities: {
+    title: 'جامعة', table: 'universities', noDept: true,
+    cols: [['الجامعة', r => esc(r.name)], ['عدد الكليات', r => live('colleges').filter(c => c.universityId === r.id).length]],
+    fields: () => [{ key: 'name', label: 'اسم الجامعة', required: true }],
+    validate: o => { if (live('universities').some(u => u.id !== o.id && normName(u.name) === normName(o.name))) throw new Error('يوجد جامعة بنفس الاسم'); },
+    perm: 'admin', expHead: ['الجامعة'], expRow: r => [r.name], impHelp: 'عمود واحد: <b>اسم الجامعة</b>.'
+  },
+  colleges: {
+    title: 'كلية', table: 'colleges', noDept: true,
+    cols: [['الكلية', r => esc(r.name)], ['الجامعة', r => esc((get('universities', r.universityId) || {}).name || '—')], ['عدد الأقسام', r => live('departments').filter(d => d.collegeId === r.id && !d.parentId).length]],
+    fields: () => [{ key: 'name', label: 'اسم الكلية', required: true }, { key: 'universityId', label: 'الجامعة', type: 'select', options: live('universities').sort(byName).map(u => [u.id, u.name]), required: true, blank: false }],
+    validate: o => { if (live('colleges').some(c => c.id !== o.id && c.universityId === o.universityId && normName(c.name) === normName(o.name))) throw new Error('يوجد كلية بنفس الاسم في هذه الجامعة'); },
+    perm: 'admin', expHead: ['الكلية', 'الجامعة'], expRow: r => [r.name, (get('universities', r.universityId) || {}).name || ''], impHelp: ''
   },
   departments: {
     title: 'قسم', table: 'departments', noDept: true,
-    cols: [['القسم', r => esc(r.name)], ['يتبع (إن كان فرعاً)', r => r.parentId ? esc(deptName(r.parentId)) : '']],
-    fields: rec => [{ key: 'name', label: 'اسم القسم أو الفرع', required: true }, { key: 'parentId', label: 'يتبع القسم (اتركه فارغاً لقسم رئيسي، أو اختر القسم لجعله فرعاً له)', type: 'select', options: live('departments').filter(d => !d.parentId && (!rec || d.id !== rec.id)).sort(byName).map(d => [d.id, d.name]) }],
+    cols: [['القسم / الفرع', r => esc(r.name)], ['النوع', r => r.parentId ? 'فرع' : 'قسم'], ['يتبع (إن كان فرعاً)', r => r.parentId ? esc(deptName(r.parentId)) : ''], ['الكلية', r => esc(collegeName(r.collegeId) || '—')]],
+    fields: rec => [{ key: 'name', label: 'اسم القسم أو الفرع', required: true }, { key: 'collegeId', label: 'الكلية', type: 'select', options: live('colleges').sort(byName).map(c => [c.id, c.name + ((get('universities', c.universityId) || {}).name ? ' — ' + get('universities', c.universityId).name : '')]) }, { key: 'parentId', label: 'يتبع القسم (اتركه فارغاً لقسم رئيسي، أو اختر القسم لجعله فرعاً له)', type: 'select', options: live('departments').filter(d => !d.parentId && (!rec || d.id !== rec.id)).sort(byName).map(d => [d.id, d.name]) }],
+    clean: v => { if (v.parentId) { const p = get('departments', v.parentId); if (p) v.collegeId = p.collegeId || v.collegeId || ''; } return v; },
     validate: o => { if (dupDept(o)) throw new Error('يوجد قسم/فرع بنفس الاسم'); },
-    perm: 'admin', expHead: ['القسم', 'يتبع'], expRow: r => [r.name, r.parentId ? deptName(r.parentId) : ''], impHelp: 'عمود واحد: <b>اسم القسم</b>.'
+    perm: 'admin', expHead: ['القسم', 'يتبع', 'الكلية'], expRow: r => [r.name, r.parentId ? deptName(r.parentId) : '', collegeName(r.collegeId)], impHelp: 'عمود واحد: <b>اسم القسم</b>.'
   },
   users: {
     title: 'مستخدم', table: 'users',
     cols: [['الاسم', r => esc(r.name)], ['اسم المستخدم', r => esc(r.username)], ['الدور', r => ROLE[r.role] || ''], ['التدريسي المرتبط', r => esc((r.teacherIds && r.teacherIds.length ? r.teacherIds : (r.teacherId ? [r.teacherId] : [])).map(id => teacherName(id) + ' (' + deptName((get('teachers', id) || {}).deptId) + ')').join('، '))], ['القسم', r => esc(deptName(r.deptId))], ['الحالة', r => r.active === false ? '<span class="badge bad">معطّل</span>' : '<span class="badge ok">فعّال</span>']],
     fields: (rec) => [{ key: 'name', label: 'الاسم', required: true }, { key: 'username', label: 'اسم المستخدم (إنجليزي بلا مسافات)', required: true },
       { key: 'password', label: rec ? 'كلمة مرور جديدة (اتركها فارغة لعدم التغيير)' : 'كلمة المرور التي تُسلَّم للمستخدم (6 رموز فأكثر)', type: 'password', required: !rec },
-      { key: 'role', label: 'الدور', type: 'select', required: true, blank: false, options: ['teacher', 'rapporteur', 'head', 'affairs', 'dean', 'kiosk', 'admin'].map(r => [r, ROLE[r]]) },
+      { key: 'role', label: 'الدور', type: 'select', required: true, blank: false, options: ['teacher', 'rapporteur', 'head', 'branchhead', 'affairs', 'dean', 'asst_sci', 'asst_adm', 'asst_stu', 'kiosk', 'admin'].map(r => [r, ROLE[r]]) },
+      { key: 'collegeId', label: 'الكلية (للعميد ومعاوني العميد ومسؤول شؤون الطلبة: يرون أقسام هذه الكلية فقط. اتركها فارغة لرؤية الكل)', type: 'select', options: live('colleges').sort(byName).map(c => [c.id, c.name]) },
       { key: 'teacherIds', label: 'ربط بسجلات التدريسي / مسؤول المختبر (للدور الأخير فقط). لتدريسي في أكثر من قسم اختر سجله في كل قسم (Ctrl للاختيار المتعدد)', type: 'multi', options: personOptsAll('') },
       { key: 'active', label: 'الحساب فعّال', type: 'checkbox', def: true }, ...deptField()],
-    clean: v => { v.username = v.username.toLowerCase(); if (!v.password) delete v.password; v.teacherIds = v.role === 'teacher' ? (v.teacherIds || []) : []; v.teacherId = v.teacherIds[0] || ''; if (v.role === 'teacher' && v.teacherId) { const t0 = get('teachers', v.teacherId); if (t0) v.deptId = t0.deptId; } if (v.role === 'admin' || v.role === 'affairs' || v.role === 'dean') v.deptId = ''; return v; },
+    clean: v => { v.username = v.username.toLowerCase(); if (!v.password) delete v.password; v.teacherIds = v.role === 'teacher' ? (v.teacherIds || []) : []; v.teacherId = v.teacherIds[0] || ''; if (v.role === 'teacher' && v.teacherId) { const t0 = get('teachers', v.teacherId); if (t0) v.deptId = t0.deptId; } if (v.role === 'admin' || WIDE_ROLES.includes(v.role)) v.deptId = ''; if (!WIDE_ROLES.includes(v.role)) v.collegeId = ''; return v; },
     lockSelf: true, perm: 'admin', needDept: true,
     expHead: ['الاسم', 'اسم المستخدم', 'كلمة المرور', 'الدور', 'التدريسي المرتبط'], expRow: r => [r.name, r.username, '', ROLE[r.role] || r.role, r.teacherId ? teacherName(r.teacherId) : ''],
     impHelp: 'الأعمدة بالترتيب: <b>الاسم، اسم المستخدم، كلمة المرور (6 رموز فأكثر)، الدور (تدريسي / مسؤول مختبر → «تدريسي / مسؤول مختبر»، رئيس القسم، مقرر القسم، مدير النظام)، اسم التدريسي أو مسؤول المختبر المرتبط</b>.'
@@ -687,7 +734,7 @@ function manageScreen(kind) {
     el.innerHTML = `<div class="filters"><input type="search" id="mq" placeholder="بحث…" value="${esc(V.q)}">
       ${C.stageFilter ? `<select id="ms"><option value="">كل المراحل</option>${optStages().map(o => `<option value="${o[0]}"${o[0] === V.stage ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>` : ''}
       ${multiDept() && !C.noDept ? `<select id="md"><option value="">كل الأقسام</option>${deptOpts().map(o => `<option value="${o[0]}"${o[0] === V.dept ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select>` : ''}
-      <button class="btn" id="madd">+ إضافة ${C.title}</button>${can('importData') && C.impHelp ? '<button class="btn ghost" id="mimp">استيراد CSV</button>' : ''}${can('exportData') ? '<button class="btn ghost" id="mexp">تصدير CSV</button>' : ''}</div>
+      <button class="btn" id="madd">+ إضافة ${C.title}</button>${kind === 'students' && can('manageStudents') ? '<button class="btn ghost" id="mphb" title="اسم كل ملف = الرقم الجامعي للطالب، مثل 2026001.jpg">📷 رفع صور دفعة واحدة</button>' : ''}${can('importData') && C.impHelp ? '<button class="btn ghost" id="mimp">استيراد CSV</button>' : ''}${can('exportData') ? '<button class="btn ghost" id="mexp">تصدير CSV</button>' : ''}</div>
      <div class="card" style="padding:0"><div class="muted" style="padding:8px 12px">العدد: ${rows.length}</div><div class="tblwrap"><table><thead><tr>${C.cols.map(c => `<th>${c[0]}</th>`).join('')}<th></th></tr></thead><tbody>
      ${rows.slice(0, V.limit).map(r => `<tr>${C.cols.map(c => `<td>${c[1](r)}</td>`).join('')}<td><button class="btn ghost sm" data-e="${r.id}">تعديل</button> ${C.lockSelf && r.id === me().id ? '' : `<button class="btn danger sm" data-d="${r.id}">حذف</button>`}</td></tr>`).join('') || `<tr><td colspan="${C.cols.length + 1}" class="empty">لا توجد سجلات</td></tr>`}</tbody></table></div>
      ${rows.length > V.limit ? '<div class="row end" style="padding:10px"><button class="btn ghost" id="mmore">عرض المزيد</button></div>' : ''}</div>`;
@@ -699,6 +746,13 @@ function manageScreen(kind) {
     if ($('#mimp')) $('#mimp').onclick = () => importModal(kind, () => manageScreen(kind)(el));
     if ($('#mexp')) $('#mexp').onclick = () => downloadCsv(C.title + '-' + today() + '.csv', [C.expHead].concat(rows.map(C.expRow)));
     el.querySelectorAll('[data-e]').forEach(b => b.onclick = () => editRec(kind, get(C.table, b.dataset.e), el));
+    el.querySelectorAll('[data-ph]').forEach(b => b.onclick = () => pickFile(async f => { try { await setPhoto(get('students', b.dataset.ph), f, true); toast('تم رفع الصورة واعتمادها'); manageScreen(kind)(el); } catch (e) { toast(e.message, true); } }));
+    el.querySelectorAll('[data-phok]').forEach(b => b.onclick = async () => { const p = get('photos', b.dataset.phok); await saveRecs('photos', [Object.assign({}, p, { locked: true })]); toast('تم اعتماد الصورة'); manageScreen(kind)(el); });
+    el.querySelectorAll('[data-phx]').forEach(b => b.onclick = async () => { if (!confirm('حذف صورة الطالب؟')) return; await removeRec('photos', get('photos', b.dataset.phx)); manageScreen(kind)(el); });
+    if ($('#mphb')) $('#mphb').onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = true; i.onchange = async () => {
+      const byNo = new Map(rows.filter(s => s.studentNo).map(s => [String(s.studentNo).trim(), s])); let ok = 0, miss = [];
+      for (const f of i.files) { const no = f.name.replace(/\.[^.]+$/, '').trim(), st = byNo.get(no); if (!st) { miss.push(f.name); continue; } try { await setPhoto(st, f, true); ok++; } catch (e) { miss.push(f.name); } }
+      toast('رُفعت ' + ok + ' صورة' + (miss.length ? ' — لم يُطابَق: ' + miss.slice(0, 5).join('، ') + (miss.length > 5 ? '…' : '') : ''), miss.length > 0); manageScreen(kind)(el); }; i.click(); };
     el.querySelectorAll('[data-d]').forEach(b => b.onclick = async () => {
       if (!confirm('تأكيد الحذف؟ (تبقى الغيابات المسجلة سابقاً في السجل)')) return;
       const old = get(C.table, b.dataset.d); await removeRec(C.table, old); if (kind === 'leaves') await applyLeaveLocal(Object.assign({}, old, { deleted: true })); manageScreen(kind)(el);
@@ -844,7 +898,7 @@ function readFileText(f) {
   });
 }
 const parseKind = s => /مختبر|lab/i.test(String(s)) ? 'lab' : 'teacher';
-const parseRole = s => { s = String(s || '').trim(); if (['admin', 'head', 'rapporteur', 'affairs', 'dean', 'teacher'].includes(s)) return s; if (/عميد/.test(s)) return 'dean'; if (/شؤون|شئون/.test(s)) return 'affairs'; if (/مدير/.test(s)) return 'admin'; if (/رئيس/.test(s)) return 'head'; if (/مقرر/.test(s)) return 'rapporteur'; return 'teacher'; };
+const parseRole = s => { s = String(s || '').trim(); if (['admin', 'head', 'branchhead', 'rapporteur', 'affairs', 'dean', 'asst_sci', 'asst_adm', 'asst_stu', 'teacher'].includes(s)) return s; if (/معاون.*علمي|علمي.*معاون/.test(s)) return 'asst_sci'; if (/معاون.*إداري|معاون.*اداري/.test(s)) return 'asst_adm'; if (/معاون.*طلب/.test(s)) return 'asst_stu'; if (/رئيس.*فرع/.test(s)) return 'branchhead'; if (/عميد/.test(s)) return 'dean'; if (/شؤون|شئون/.test(s)) return 'affairs'; if (/مدير/.test(s)) return 'admin'; if (/رئيس/.test(s)) return 'head'; if (/مقرر/.test(s)) return 'rapporteur'; return 'teacher'; };
 const personId = (name, deptId) => { const n = String(name || '').trim(); if (!n) return ''; const t = live('teachers').find(x => (!deptId || x.deptId === deptId) && x.name === n); return t ? t.id : ''; };
 
 const IMPORTERS = {
@@ -869,7 +923,7 @@ const IMPORTERS = {
   },
   staff: async (rows, deptId) => {
     if (rows.length && /الاسم|name/i.test(rows[0][0])) rows = rows.slice(1);
-    const kindOf = t => { t = String(t || ''); if (/عميد/.test(t)) return 'dean'; if (/شؤون|شئون/.test(t)) return 'affairs'; if (/مدير/.test(t)) return 'admin'; if (/رئيس/.test(t)) return 'head'; if (/مقرر/.test(t)) return 'rapporteur'; if (/فني/.test(t)) return 'tech'; if (/مختبر|lab/i.test(t)) return 'lab'; return 'teacher'; };
+    const kindOf = t => { t = String(t || ''); if (/معاون.*علمي/.test(t)) return 'asst_sci'; if (/معاون.*[إا]داري/.test(t)) return 'asst_adm'; if (/معاون.*طلب/.test(t)) return 'asst_stu'; if (/رئيس.*فرع/.test(t)) return 'branchhead'; if (/عميد/.test(t)) return 'dean'; if (/شؤون|شئون/.test(t)) return 'affairs'; if (/مدير/.test(t)) return 'admin'; if (/رئيس/.test(t)) return 'head'; if (/مقرر/.test(t)) return 'rapporteur'; if (/فني/.test(t)) return 'tech'; if (/مختبر|lab/i.test(t)) return 'lab'; return 'teacher'; };
     let count = 0, skipped = 0; const why = [];
     for (const r of rows) {
       const name = (r[0] || '').trim(); if (!name) { skipped++; continue; }
@@ -923,7 +977,7 @@ const IMPORTERS = {
       if (!name || !username || pw.length < 6 || exist.has(username)) { skipped++; return; }
       let tid = '', dep = deptId;
       if (role === 'teacher') { const t = live('teachers').find(x => x.name === (r[4] || '').trim()); if (!t) { skipped++; return; } tid = t.id; dep = t.deptId; }
-      if (role === 'admin' || role === 'affairs' || role === 'dean') dep = '';
+      if (role === 'admin' || WIDE_ROLES.includes(role)) dep = '';
       exist.add(username);
       recs.push({ id: uid('u'), name, username, password: pw, role, teacherId: tid, deptId: dep, active: true, deleted: false });
     });
@@ -1139,14 +1193,14 @@ function staffRows() {
     const user = users.find(u => userTeacherIds(u).some(x => ids.includes(x)));
     if (user) linked.add(user.id);
     const f = recs[0];
-    rows.push({ key, name: f.name, kind: user && ['head', 'rapporteur', 'affairs', 'dean', 'kiosk'].includes(user.role) ? user.role : (f.kind || 'teacher'), phone: f.phone || '', depts: [...new Set(recs.map(r => r.deptId))], recs, user });
+    rows.push({ key, name: f.name, kind: user && ['head', 'branchhead', 'rapporteur', 'affairs', 'dean', 'asst_sci', 'asst_adm', 'asst_stu', 'kiosk'].includes(user.role) ? user.role : (f.kind || 'teacher'), phone: f.phone || '', depts: [...new Set(recs.map(r => r.deptId))], recs, user });
   });
   users.filter(u => !linked.has(u.id)).forEach(u => rows.push({ key: 'u:' + u.id, name: u.name, kind: u.role === 'teacher' ? 'teacher' : u.role, phone: '', depts: u.deptId ? [u.deptId] : [], recs: [], user: u }));
   return rows;
 }
 async function saveStaff(v, row) {
   const admin = isAdmin(), kind = v.kind, name = (v.name || '').trim(), phone = (v.phone || '').trim();
-  const isHead = kind === 'head' || kind === 'rapporteur' || kind === 'kiosk', isAdm = kind === 'admin' || kind === 'affairs' || kind === 'dean';
+  const isHead = kind === 'head' || kind === 'branchhead' || kind === 'rapporteur' || kind === 'kiosk', isAdm = kind === 'admin' || WIDE_ROLES.includes(kind);
   const depts = isAdm ? [] : (v.depts || []);
   if (!name) throw new Error('اكتب الاسم');
   if (!admin && !['teacher', 'lab', 'tech'].includes(kind)) throw new Error('هذا النوع يضيفه مدير النظام فقط');
@@ -1172,7 +1226,7 @@ async function saveStaff(v, row) {
       const role = isAdm ? kind : (isHead ? kind : 'teacher');
       if (me0 && me0.id === me().id && (role !== 'admin' || v.active === false)) throw new Error('لا يمكنك تغيير دور حسابك أو تعطيله');
       const keepDept = me0 && depts.includes(me0.deptId) ? me0.deptId : depts[0];
-      user = Object.assign({}, me0 || { id: uid('u'), deleted: false }, { name, username: uname, role, active: v.active !== false, deptId: isAdm ? '' : keepDept, teacherIds: recsOut.map(r => r.id), teacherId: recsOut.length ? recsOut[0].id : '' });
+      user = Object.assign({}, me0 || { id: uid('u'), deleted: false }, { name, username: uname, role, active: v.active !== false, deptId: isAdm ? '' : keepDept, collegeId: WIDE_ROLES.includes(kind) ? (v.collegeId || '') : '', teacherIds: recsOut.map(r => r.id), teacherId: recsOut.length ? recsOut[0].id : '' });
       if (v.password) user.password = v.password; else delete user.password;
     }
   }
@@ -1220,20 +1274,45 @@ function staffForm(row, el) {
   const admin = isAdmin();
   const kinds = admin ? Object.entries(SKIND) : [['teacher', SKIND.teacher], ['lab', SKIND.lab], ['tech', SKIND.tech]];
   const fields = [{ key: 'name', label: 'الاسم', required: true }, { key: 'kind', label: 'النوع', type: 'select', blank: false, required: true, options: kinds, def: 'teacher' }, { key: 'phone', label: 'الهاتف' },
+    { key: 'collegeId', label: 'الكلية (للعميد ومعاوني العميد ومسؤول شؤون الطلبة؛ فارغة = كل الكليات)', type: 'select', options: live('colleges').sort(byName).map(c => [c.id, c.name]) },
     { key: 'depts', label: 'القسم / الأقسام (للتدريسي والمسؤول والفني يمكن اختيار أكثر من قسم، ولكل قسم سجل مستقل. ورئيس القسم والمقرر قسم واحد)', type: 'checks', options: deptOpts() },
     { key: 'teaches', label: 'يُدرّس مواد أيضاً (لرئيس القسم أو المقرر)', type: 'checkbox' }];
   if (admin) fields.push({ key: 'username', label: 'اسم المستخدم للدخول (إنجليزي بلا مسافات) — اتركه فارغاً لشخص بلا حساب' }, { key: 'password', label: row && row.user ? 'كلمة مرور جديدة (اتركها فارغة لعدم التغيير)' : 'كلمة المرور التي تُسلَّم له (6 رموز فأكثر)', type: 'password' }, { key: 'active', label: 'الحساب فعّال', type: 'checkbox', def: true });
-  const values = row ? { name: row.name, kind: row.kind, phone: row.phone, depts: row.depts, teaches: ['head', 'rapporteur'].includes(row.kind) && row.recs.length > 0, username: row.user ? row.user.username : '', active: row.user ? row.user.active !== false : true } : { kind: 'teacher', depts: admin ? [] : [me().deptId], active: true };
+  const values = row ? { name: row.name, kind: row.kind, phone: row.phone, collegeId: row.user ? row.user.collegeId || '' : '', depts: row.depts, teaches: ['head', 'branchhead', 'rapporteur'].includes(row.kind) && row.recs.length > 0, username: row.user ? row.user.username : '', active: row.user ? row.user.active !== false : true } : { kind: 'teacher', depts: admin ? [] : [me().deptId], collegeId: '', active: true };
   openForm({ title: row ? 'تعديل ' + row.name : 'إضافة', fields, values,
-    onOpen: () => { const k = $('#mform [name=kind]'), t = $('#mform [name=teaches]'); const upd = () => { t.closest('label').style.display = ['head', 'rapporteur'].includes(k.value) ? '' : 'none'; }; k.onchange = upd; upd(); },
+    onOpen: () => { const k = $('#mform [name=kind]'), t = $('#mform [name=teaches]'); const upd = () => { t.closest('label').style.display = ['head', 'branchhead', 'rapporteur'].includes(k.value) ? '' : 'none'; }; k.onchange = upd; upd(); },
     onSave: async v => { await saveStaff(v, row); toast('تم الحفظ'); staffScreen(el); } });
 }
 
 const SCREENS = {
   home: homeScreen, attend: attendScreen, reports: reportsScreen,
   students: manageScreen('students'), subjects: manageScreen('subjects'),
-  staff: staffScreen, departments: manageScreen('departments'), settings: settingsScreen, permissions: permsScreen, idcards: idcardsScreen, followup: followScreen, presence: presenceScreen, timetable: timetableScreen, rooms: roomsScreen, mysched: mySchedScreen, staffatt: staffAttScreen, gate: gateScreen, requests: requestsScreen, tickets: ticketsScreen, alerts: alertsScreen, kiosk: kioskScreen, studentapp: studentAppScreen, audit: auditScreen, leaves: manageScreen('leaves'), branches: manageScreen('branches')
+  staff: staffScreen, universities: manageScreen('universities'), colleges: manageScreen('colleges'), departments: manageScreen('departments'), settings: settingsScreen, permissions: permsScreen, idcards: idcardsScreen, followup: followScreen, presence: presenceScreen, timetable: timetableScreen, rooms: roomsScreen, mysched: mySchedScreen, staffatt: staffAttScreen, gate: gateScreen, requests: requestsScreen, tickets: ticketsScreen, alerts: alertsScreen, kiosk: kioskScreen, studentapp: studentAppScreen, audit: auditScreen, leaves: manageScreen('leaves'), branches: manageScreen('branches')
 };
+
+/* ---------- فرز وترتيب كل الجداول (نقرة على الترويسة) ---------- */
+(function tableSort() {
+  const coll = new Intl.Collator('ar', { numeric: true, sensitivity: 'base' });
+  const cellVal = td => { const t = (td ? td.innerText : '').trim(); const m = t.match(/^-?\d+(?:[.,]\d+)?/); return { t, n: m ? parseFloat(m[0].replace(',', '.')) : NaN }; };
+  const cmp = (a, b) => (!isNaN(a.n) && !isNaN(b.n) && a.n !== b.n) ? a.n - b.n : (a.t === '' ? (b.t === '' ? 0 : 1) : b.t === '' ? -1 : coll.compare(a.t, b.t));
+  function arm(th) {
+    if (th.dataset.sortArmed || !th.textContent.trim()) return; th.dataset.sortArmed = '1';
+    th.style.cursor = 'pointer'; th.title = 'اضغط للفرز (مرة: تصاعدي، مرتان: تنازلي)';
+    th.addEventListener('click', () => {
+      const tbl = th.closest('table'), idx = [...th.parentElement.children].indexOf(th), tb = tbl.tBodies[0]; if (!tb) return;
+      const dir = th.dataset.sortDir === 'asc' ? 'desc' : 'asc';
+      tbl.querySelectorAll('th').forEach(x => { delete x.dataset.sortDir; x.classList.remove('sa', 'sd'); });
+      th.dataset.sortDir = dir; th.classList.add(dir === 'asc' ? 'sa' : 'sd');
+      const rows = [...tb.rows].filter(r => r.cells.length > idx && !r.querySelector('td.empty'));
+      const keyed = rows.map((r, i) => ({ r, i, v: cellVal(r.cells[idx]) }));
+      keyed.sort((x, y) => (dir === 'asc' ? 1 : -1) * cmp(x.v, y.v) || x.i - y.i);
+      keyed.forEach(k => tb.appendChild(k.r));
+    });
+  }
+  const scan = root => (root || document).querySelectorAll('table thead th').forEach(arm);
+  new MutationObserver(() => scan()).observe(document.documentElement, { childList: true, subtree: true });
+  scan();
+})();
 
 /* ---------- الإقلاع ---------- */
 onChange(k => {

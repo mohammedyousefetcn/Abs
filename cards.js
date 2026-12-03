@@ -33,7 +33,7 @@ function cardFace(st, d, side) {
   const dept = d.showDept ? deptName(st.deptId) : '';
   const info = [d.showStage ? 'المرحلة: ' + (STAGE[st.stage] || '') : '', d.showSection && st.section ? 'الشعبة: ' + esc(st.section) : '', d.showNo && st.studentNo ? 'الرقم الجامعي: ' + esc(st.studentNo) : '', dept ? 'القسم: ' + esc(dept) : ''].filter(Boolean);
   const head = `<div class="khd2" style="${d.style === 'plain' ? 'color:' + col + ';border-bottom:0.4mm solid ' + col : 'background:' + col + ';color:#fff'}">${logo}<div class="kht">${d.showUniv ? `<b>${esc(b.university)}</b>` : ''}${d.showCollege ? `<span>${esc(b.college)}</span>` : ''}</div></div>`;
-  const photo = d.showPhoto ? `<div class="kph" style="border-color:${col}">${st.photo ? `<img src="${esc(st.photo)}" alt="">` : '<span>صورة</span>'}</div>` : '';
+  const photo = d.showPhoto ? `<div class="kph" style="border-color:${col}">${photoOf(st) ? `<img src="${esc(photoOf(st))}" alt="">` : '<span>صورة</span>'}</div>` : '';
   const bc = d.showBarcode && printCode(st, d) ? `<div class="kbc"><div class="kbcs">${code128Svg(printCode(st, d))}</div><div class="kbct">${esc(printCode(st, d))}</div></div>` : '';
   return `<div class="kcd" style="${R};border-color:${col};color:${tx}">${head}
    <div class="kbd">${photo}<div class="kinf"><div class="ktt" style="color:${col}">${esc(d.title)}</div><div class="knm">${esc(st.name)}</div>${info.map(x => `<div>${x}</div>`).join('')}${d.year ? `<div class="kyr">${esc(d.year)}</div>` : ''}</div></div>${bc}</div>`;

@@ -77,7 +77,7 @@ function mobilePanel(s) {
   return `<div class="card" style="padding:8px 12px"><div class="row">${on.includes('lecturerScan') ? '<button class="btn ghost sm" id="mScan">📲 مسح هويات الطلبة</button>' : ''}<button class="btn ghost sm" id="mLoad">⬇ جلب حضور الموبايل (${on.includes('tabletQR') ? 'QR القاعة' : ''}${on.length > 1 ? ' + ' : ''}${on.includes('lecturerScan') ? 'مسح الهوية' : ''})</button></div></div>`;
 }
 function mobileBind(s, list, rerender) {
-  if ($('#mScan')) $('#mScan').onclick = () => openScanner({ title: 'مسح هوية طالب', hint: 'اطلب من الطالب فتح هويته الرقمية ووجّه الكاميرا نحو الرمز', onCode: async code => { const r = await api('scanStudent', { subjectId: s.id, type: att.type, section: att.section, payload: code }); if (!r.ok) { toast(r.error, true); return; } toast('✔ ' + r.name + (r.repeated ? ' (مسجَّل سابقاً)' : '')); } });
+  if ($('#mScan')) $('#mScan').onclick = () => openScanner({ title: 'مسح هوية طالب', hint: 'اطلب من الطالب فتح هويته الرقمية ووجّه الكاميرا نحو الرمز', onCode: async code => { const r = await api('scanStudent', { subjectId: s.id, type: att.type, section: att.section, payload: code }); if (!r.ok) { toast(r.error, true); return; } toast('✔ ' + r.name + (r.repeated ? ' (مسجَّل سابقاً)' : '')); showScanPhoto(r); } });
   if ($('#mLoad')) $('#mLoad').onclick = async () => {
     try {
       if (!navigator.onLine) throw new Error('يلزم اتصال بالإنترنت');
@@ -93,7 +93,7 @@ function mobileBind(s, list, rerender) {
 /* ---------- إعداد تطبيق الطالب ورموز التفعيل ---------- */
 const SAPP = { dept: '', stage: '', list: null };
 function studentAppScreen(el) {
-  const a = Object.assign({ tabletQR: true, lecturerScan: true, code: false, geo: false, bind: false, windowSec: 20 }, get('settings', 'attend') || {}), sm = (get('settings', 'student') || {}).mode || 'selfset';
+  const a = Object.assign({ tabletQR: true, lecturerScan: true, code: false, geo: false, bind: false, windowSec: 20 }, get('settings', 'attend') || {}), sm = (get('settings', 'student') || {}).mode || 'selfset', psf = (get('settings', 'student') || {}).photoSelf !== false;
   el.innerHTML = `<div class="card"><h2>تطبيق الطالب والهوية الرقمية</h2><p class="muted">يدخل الطلبة من الرابط نفسه (زر «دخول الطلبة» في صفحة الدخول). حدّد هنا طرق الحضور المسموحة وطريقة تفعيل الحسابات.</p>
    <form id="saF"><h3 style="margin:8px 0">طرق الحضور بالموبايل</h3>
    <label class="f chk"><input type="checkbox" name="tabletQR"${a.tabletQR !== false ? ' checked' : ''}> الطالب يمسح QR المتغيّر على شاشة القاعة</label>
@@ -103,6 +103,7 @@ function studentAppScreen(el) {
    <p class="muted">يمكن تخصيص الطرق لكل مادة من نموذج المادة.</p>
    <h3 style="margin:8px 0">تفعيل حسابات الطلبة</h3>
    <label class="f">الطريقة<select name="mode"><option value="selfset"${sm === 'selfset' ? ' selected' : ''}>رمز تفعيل يُسلَّم للطالب، وهو ينشئ كلمة مروره (الافتراضي)</option><option value="pin"${sm === 'pin' ? ' selected' : ''}>رمز PIN تحدده الإدارة ويكون كلمة المرور مباشرة</option><option value="card"${sm === 'card' ? ' selected' : ''}>مسح باركود البطاقة المطبوعة لتعبئة الرقم ثم رمز التفعيل</option></select></label>
+   <label class="chk"><input type="checkbox" name="photoSelf"${psf ? ' checked' : ''}> يسمح للطالب برفع صورته بنفسه من تطبيقه (ما لم تُعتمد صورته)</label>
    <button class="btn" type="submit">حفظ الإعداد</button></form></div>
   <div class="card"><h2>رموز التفعيل</h2><div class="filters"><select id="sapD"><option value="">كل الأقسام</option>${live('departments').filter(d => isAdmin() || seesAll() || myDepts().includes(d.id)).sort(byName).map(d => `<option value="${d.id}"${d.id === SAPP.dept ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select>
    <select id="sapS"><option value="">كل المراحل</option>${[1, 2, 3, 4].map(n => `<option value="${n}"${String(n) === SAPP.stage ? ' selected' : ''}>المرحلة ${STAGE[n]}</option>`).join('')}</select>
@@ -111,7 +112,7 @@ function studentAppScreen(el) {
   $('#sapD').onchange = e => { SAPP.dept = e.target.value; }; $('#sapS').onchange = e => { SAPP.stage = e.target.value; };
   $('#saF').onsubmit = async e => {
     e.preventDefault(); const f = e.target, g = n => f.querySelector('[name=' + n + ']');
-    try { const r = await api('attendConfig', { attend: { tabletQR: g('tabletQR').checked, lecturerScan: g('lecturerScan').checked, bind: g('bind').checked, windowSec: +g('windowSec').value }, student: { mode: g('mode').value } }); if (!r.ok) throw new Error(r.error || 'فشل'); for (const k of Object.keys(r.cfg)) { DB.settings.set(r.cfg[k].id, r.cfg[k]); try { await txMulti(['settings'], 'readwrite', st => st.settings.put(r.cfg[k])); } catch (x) { } } toast('تم حفظ الإعداد'); } catch (x) { toast(x.message, true); }
+    try { const r = await api('attendConfig', { attend: { tabletQR: g('tabletQR').checked, lecturerScan: g('lecturerScan').checked, bind: g('bind').checked, windowSec: +g('windowSec').value }, student: { mode: g('mode').value, photoSelf: g('photoSelf').checked } }); if (!r.ok) throw new Error(r.error || 'فشل'); for (const k of Object.keys(r.cfg)) { DB.settings.set(r.cfg[k].id, r.cfg[k]); try { await txMulti(['settings'], 'readwrite', st => st.settings.put(r.cfg[k])); } catch (x) { } } toast('تم حفظ الإعداد'); } catch (x) { toast(x.message, true); }
   };
   const gen = async regen => {
     const ids = live('students').filter(x => (!SAPP.dept || x.deptId === SAPP.dept) && (!SAPP.stage || String(x.stage) === SAPP.stage) && (isAdmin() || seesAll() || myDepts().includes(x.deptId))).map(x => x.id);
@@ -132,4 +133,13 @@ function showCodes(el) {
    <div class="tblwrap"><table><thead><tr><th>الرقم الجامعي</th><th>الاسم</th><th>الرمز</th><th>الحالة</th></tr></thead><tbody>${L.slice(0, 300).map(x => `<tr><td>${esc(x.studentNo)}</td><td>${esc(x.name)}</td><td dir="ltr">${esc(x.code || '—')}</td><td>${x.activated ? 'مفعّل' : 'بانتظار التفعيل'}</td></tr>`).join('')}</tbody></table></div>${L.length > 300 ? '<p class="muted">يظهر أول 300 فقط، والتصدير والطباعة يشملان الكل.</p>' : ''}`;
   $('#sapCsv').onclick = () => downloadCsv('رموز-تفعيل-الطلبة-' + today() + '.csv', [['الرقم الجامعي', 'الاسم', 'الرمز', 'الحالة']].concat(L.map(x => [x.studentNo, x.name, x.code, x.activated ? 'مفعّل' : 'بانتظار'])));
   $('#sapPrint').onclick = () => printHtml('قسائم تفعيل', `<style>.sl{display:inline-block;width:48%;border:1px dashed #64748b;padding:8px;margin:1%;box-sizing:border-box;font-size:12px}</style><h3>قسائم تفعيل تطبيق الطالب</h3>${L.filter(x => x.code).map(x => `<div class="sl"><b>${esc(x.name)}</b><br>الرقم الجامعي: ${esc(x.studentNo)}<br>رمز التفعيل: <b dir="ltr">${esc(x.code)}</b><br>الرابط: <span dir="ltr">${esc(url)}</span></div>`).join('')}`);
+}
+
+/** يعرض صورة الطالب بعد مسح هويته ليتأكد التدريسي أن حامل الهاتف هو صاحبه */
+function showScanPhoto(r) {
+  document.querySelectorAll('.scanph').forEach(x => x.remove());
+  const d = document.createElement('div'); d.className = 'scanph';
+  d.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:99999;background:#fff;border:2px solid #16a34a;border-radius:10px;padding:6px;text-align:center;box-shadow:0 4px 16px #0004;font-size:.85rem';
+  d.innerHTML = (r.photo ? `<img src="${esc(r.photo)}" alt="" style="width:90px;height:120px;object-fit:cover;border-radius:6px;display:block">` : '<div style="width:90px;height:60px;line-height:60px;color:#94a3b8">بلا صورة</div>') + `<b>${esc(r.name)}</b>`;
+  document.body.appendChild(d); setTimeout(() => d.remove(), 4000);
 }

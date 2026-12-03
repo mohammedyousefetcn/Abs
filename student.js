@@ -70,9 +70,11 @@ function paintStudent() {
     body.innerHTML = `<div style="border:2px solid #1e3a8a;border-radius:14px;padding:14px;text-align:center;background:#fff">
       <div style="font-weight:700;font-size:1.2rem">${esc(st.name)}</div><div class="muted">${esc((d && d.dept) || '')} · المرحلة ${esc(STAGE[st.stage] || st.stage)}${st.section ? ' · شعبة ' + esc(st.section) : ''}</div>
       <div dir="ltr" style="font-size:1.1rem;margin:4px 0">${esc(st.studentNo)}</div>
+      ${d && d.photo ? `<img src="${esc(d.photo)}" alt="" style="width:96px;height:128px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;margin:4px auto;display:block">` : ''}${d && d.photoSelf && !d.photoLocked ? '<button class="btn ghost sm" id="sPh">📷 ' + (d.photo ? 'تغيير صورتي' : 'رفع صورتي') + '</button>' : (d && d.photoLocked ? '<div class="muted">الصورة معتمدة من الإدارة</div>' : '')}
       <div id="sQr" style="width:min(70vw,260px);margin:6px auto"></div><div style="background:#e2e8f0;border-radius:99px;height:6px;overflow:hidden"><div id="sBar" style="height:6px;background:#1e3a8a;width:100%"></div></div>
       <div class="muted" style="margin-top:4px">أظهر هذا الرمز للتدريسي ليمسحه. يتجدد تلقائياً.</div></div>
      ${d && d.today && d.today.length ? `<h3 style="margin:12px 0 4px">محاضرات اليوم</h3>${d.today.map(t => `<div class="card" style="padding:8px 12px;margin:4px 0"><b>${esc(t.name)}</b> <span class="badge">${TYPE[t.type] || ''}</span><div class="muted"><span dir="ltr">${esc(t.start)}–${esc(t.end)}</span> · ${esc(t.room || '')}</div></div>`).join('')}` : ''}`;
+    if ($('#sPh')) $('#sPh').onclick = () => pickFile(async f => { try { const data = await shrinkPhoto(f), r = await sapi('studentPhoto', { data }); if (!r.ok) throw new Error(r.error || 'فشل'); toast('تم رفع صورتك'); studentHome(); } catch (e) { toast(e.message, true); } });
     const draw = async () => {
       if (!document.getElementById('sQr')) return clearInterval(SM.tick);
       const win = Math.floor(Date.now() / 30000), sig = (await hmacHex(ses.secret, 'id:' + st.id + ':' + win)).slice(0, 10);
