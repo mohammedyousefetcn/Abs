@@ -1,6 +1,6 @@
 'use strict';
 /* النواة: التخزين المحلي (IndexedDB) + قائمة الانتظار + المزامنة مع Apps Script */
-const TABLES = ['departments', 'teachers', 'subjects', 'students', 'sessions', 'absences', 'users', 'settings', 'audit', 'leaves'];
+const TABLES = ['departments', 'teachers', 'subjects', 'students', 'sessions', 'absences', 'users', 'settings', 'audit', 'leaves', 'rooms', 'slots', 'requests', 'tickets', 'checkins'];
 const state = { locked: false, apiUrl: '', token: '', user: null, since: 0, epoch: '', offset: 0, pending: 0, status: 'idle', lastSync: 0, error: '' };
 const DB = {};
 TABLES.forEach(t => DB[t] = new Map());
@@ -17,7 +17,7 @@ function uid(p) {
 
 function openDB() {
   return new Promise((res, rej) => {
-    const r = indexedDB.open('absence-app', 3);
+    const r = indexedDB.open('absence-app', 4);
     r.onupgradeneeded = () => {
       const db = r.result;
       TABLES.forEach(t => { if (!db.objectStoreNames.contains(t)) db.createObjectStore(t, { keyPath: 'id' }); });
