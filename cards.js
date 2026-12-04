@@ -16,36 +16,52 @@ function code128Svg(text, h) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${bits.length} ${h || 40}" preserveAspectRatio="none" shape-rendering="crispEdges" fill="#000">${rects}</svg>`;
 }
 
-const CARD_DEF = { color: '', text: '#0f172a', style: 'band', showLogo: true, showUniv: true, showCollege: true, showDept: true, showStage: true, showSection: true, showNo: true, showPhoto: true, showBarcode: true, codeSource: 'card', year: '', title: 'هوية طالب', backTitle: 'تعليمات', backText: 'هذه البطاقة شخصية ولا يجوز استعمالها من قبل الغير.\nعند فقدانها يُرجى مراجعة شعبة شؤون الطلبة.', footer: '', radius: 3 };
+const CARD_DEF = { color: '', text: '#0f172a', style: 'band', showLogo: true, showUniv: true, showCollege: true, showDept: true, showStage: true, showSection: true, showNo: true, showPhoto: true, showBarcode: true, codeSource: 'card', year: '', title: 'هوية طالب', backTitle: 'تعليمات', backText: 'هذه البطاقة شخصية ولا يجوز استعمالها من قبل الغير.\nعند فقدانها يُرجى مراجعة شعبة شؤون الطلبة.', footer: '', radius: 3, font: '', parts: {} };
 const cardDesign = () => Object.assign({}, CARD_DEF, get('settings', 'card') || {});
 const printCode = (st, d) => String(d.codeSource === 'student' ? (st.studentNo || st.cardNo || '') : (st.cardNo || st.studentNo || '')).trim();
 
+const CARD_FONTS = [['', 'الافتراضي (Tahoma)'], ['Tahoma', 'Tahoma'], ['Arial', 'Arial'], ['Segoe UI', 'Segoe UI'], ['Traditional Arabic', 'Traditional Arabic'], ['Simplified Arabic', 'Simplified Arabic'], ['Times New Roman', 'Times New Roman'], ['Verdana', 'Verdana'], ['Georgia', 'Georgia'], ['Calibri', 'Calibri'], ['Courier New', 'Courier New'], ['serif', 'خط مزخرف (serif)'], ['monospace', 'ثابت العرض']];
+const CARD_PARTS = { card: 'البطاقة كاملة', head: 'الترويسة', univ: 'اسم الجامعة', college: 'اسم الكلية', title: 'عنوان البطاقة', name: 'اسم الطالب', info: 'بيانات الطالب', photo: 'إطار الصورة', bar: 'الباركود', backT: 'عنوان الظهر', backB: 'نص الظهر', backF: 'تذييل الظهر' };
+/** نمط جزء من الهوية حسب تخصيص المدير (اللون/الخلفية/الخط/الحجم/السماكة/المحاذاة) */
+function ps(d, part, base) {
+  const p = (d.parts || {})[part] || {}, o = [];
+  if (p.color) o.push('color:' + p.color);
+  if (p.bg) o.push('background:' + p.bg);
+  if (p.font) o.push('font-family:' + p.font + ',Tahoma,sans-serif');
+  if (Number(p.size)) o.push('font-size:' + Number(p.size) + 'pt');
+  if (p.bold === 'n') o.push('font-weight:400'); else if (p.bold === 'y') o.push('font-weight:700');
+  if (p.align) o.push('text-align:' + p.align);
+  if (p.hide) o.push('display:none');
+  return (base || '') + o.join(';');
+}
 function cardFace(st, d, side) {
   const b = brand(), col = d.color || b.color, tx = d.text;
   const logo = d.showLogo ? `<img class="kcl" src="${esc(b.logo || 'logo.png')}" alt="">` : '';
   const R = `border-radius:${Number(d.radius) || 0}mm`;
+  const cardS = ps(d, 'card', `${R};border-color:${col};color:${tx};` + (d.font ? `font-family:${d.font},Tahoma,sans-serif;` : ''));
   if (side === 'back') {
-    return `<div class="kcd kback" style="${R};border-color:${col};color:${tx}"><div class="bk-t" style="background:${col}">${esc(d.backTitle)}</div>
-     <div class="bk-b">${esc(d.backText).replace(/\n/g, '<br>')}</div>
-     ${d.showBarcode && printCode(st, d) ? `<div class="kbc"><div class="kbcs">${code128Svg(printCode(st, d))}</div><div class="kbct">${esc(printCode(st, d))}</div></div>` : ''}
-     <div class="bk-f">${esc(d.footer || (b.university + ' — ' + b.college))}</div></div>`;
+    return `<div class="kcd kback" data-part="card" style="${cardS}"><div class="bk-t" data-part="backT" style="${ps(d, 'backT', 'background:' + col + ';')}">${esc(d.backTitle)}</div>
+     <div class="bk-b" data-part="backB" style="${ps(d, 'backB')}">${esc(d.backText).replace(/\n/g, '<br>')}</div>
+     ${d.showBarcode && printCode(st, d) ? `<div class="kbc" data-part="bar" style="${ps(d, 'bar')}"><div class="kbcs">${code128Svg(printCode(st, d))}</div><div class="kbct">${esc(printCode(st, d))}</div></div>` : ''}
+     <div class="bk-f" data-part="backF" style="${ps(d, 'backF')}">${esc(d.footer || (b.university + ' — ' + b.college))}</div></div>`;
   }
   const dept = d.showDept ? deptName(st.deptId) : '';
   const info = [d.showStage ? 'المرحلة: ' + (STAGE[st.stage] || '') : '', d.showSection && st.section ? 'الشعبة: ' + esc(st.section) : '', d.showNo && st.studentNo ? 'الرقم الجامعي: ' + esc(st.studentNo) : '', dept ? 'القسم: ' + esc(dept) : ''].filter(Boolean);
-  const head = `<div class="khd2" style="${d.style === 'plain' ? 'color:' + col + ';border-bottom:0.4mm solid ' + col : 'background:' + col + ';color:#fff'}">${logo}<div class="kht">${d.showUniv ? `<b>${esc(b.university)}</b>` : ''}${d.showCollege ? `<span>${esc(b.college)}</span>` : ''}</div></div>`;
-  const photo = d.showPhoto ? `<div class="kph" style="border-color:${col}">${photoOf(st) ? `<img src="${esc(photoOf(st))}" alt="">` : '<span>صورة</span>'}</div>` : '';
-  const bc = d.showBarcode && printCode(st, d) ? `<div class="kbc"><div class="kbcs">${code128Svg(printCode(st, d))}</div><div class="kbct">${esc(printCode(st, d))}</div></div>` : '';
-  return `<div class="kcd" style="${R};border-color:${col};color:${tx}">${head}
-   <div class="kbd">${photo}<div class="kinf"><div class="ktt" style="color:${col}">${esc(d.title)}</div><div class="knm">${esc(st.name)}</div>${info.map(x => `<div>${x}</div>`).join('')}${d.year ? `<div class="kyr">${esc(d.year)}</div>` : ''}</div></div>${bc}</div>`;
+  const hb = d.style === 'plain' ? 'color:' + col + ';border-bottom:0.4mm solid ' + col + ';' : 'background:linear-gradient(135deg,' + col + ',' + shade(col, .72) + ');color:#fff;';
+  const head = `<div class="khd2" data-part="head" style="${ps(d, 'head', hb)}">${logo}<div class="kht">${d.showUniv ? `<b data-part="univ" style="${ps(d, 'univ')}">${esc(b.university)}</b>` : ''}${d.showCollege ? `<span data-part="college" style="${ps(d, 'college')}">${esc(b.college)}</span>` : ''}</div></div>`;
+  const photo = d.showPhoto ? `<div class="kph" data-part="photo" title="انقر لرفع صورة الطالب" style="${ps(d, 'photo', 'border-color:' + col + ';cursor:pointer;')}">${photoOf(st) ? `<img src="${esc(photoOf(st))}" alt="">` : '<span>📷<br>انقر لرفع صورة</span>'}</div>` : '';
+  const bc = d.showBarcode && printCode(st, d) ? `<div class="kbc" data-part="bar" style="${ps(d, 'bar')}"><div class="kbcs">${code128Svg(printCode(st, d))}</div><div class="kbct">${esc(printCode(st, d))}</div></div>` : '';
+  return `<div class="kcd" data-part="card" data-sid="${esc(st.id || '')}" style="${cardS}">${head}
+   <div class="kbd">${photo}<div class="kinf"><div class="ktt" data-part="title" style="${ps(d, 'title', 'color:' + col + ';')}">${esc(d.title)}</div><div class="knm" data-part="name" style="${ps(d, 'name')}">${esc(st.name)}</div><div data-part="info" style="${ps(d, 'info')}">${info.map(x => `<div>${x}</div>`).join('')}</div>${d.year ? `<div class="kyr">${esc(d.year)}</div>` : ''}</div></div>${bc}</div>`;
 }
-const CARD_CSS = `*{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+const CARD_CSS = `*{box-sizing:border-box}body{margin:0;font-family:Tahoma,'Segoe UI',Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .ksheet{display:grid;grid-template-columns:repeat(2,85.6mm);gap:2mm;justify-content:center;direction:ltr;page-break-after:always;break-after:page}
 .ksheet:last-child{page-break-after:auto;break-after:auto}
 .kcd{direction:rtl;width:85.6mm;height:54mm;border:0.3mm solid;overflow:hidden;position:relative;background:#fff;display:flex;flex-direction:column}
 .khd2{display:flex;align-items:center;gap:2mm;padding:1.5mm 2.5mm;height:12mm}.kcl{height:9mm;width:9mm;object-fit:contain;background:#fff;border-radius:50%;padding:.3mm}
 .kht{display:flex;flex-direction:column;line-height:1.25}.kht b{font-size:9pt}.kht span{font-size:7.5pt}
-.kbd{display:flex;gap:2.5mm;padding:2mm 2.5mm 0;flex:1;min-height:0}.kph{width:18mm;height:23mm;border:0.3mm dashed;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:7pt;flex:none;overflow:hidden}.kph img{width:100%;height:100%;object-fit:cover}
-.kinf{font-size:7.5pt;line-height:1.5;min-width:0}.ktt{font-weight:700;font-size:8.5pt}.knm{font-weight:700;font-size:10pt;margin:.5mm 0}.kyr{color:#64748b;font-size:7pt}
+.kbd{display:flex;gap:2.5mm;padding:2mm 2.5mm 0;flex:1;min-height:0}.kph{width:18mm;height:23mm;border:0.4mm solid;border-radius:1.5mm;text-align:center;line-height:1.3;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:7pt;flex:none;overflow:hidden}.kph img{width:100%;height:100%;object-fit:cover}
+.kinf{font-size:7.5pt;line-height:1.55;min-width:0;flex:1}.ktt{font-weight:700;font-size:8.5pt}.knm{font-weight:800;font-size:11pt;margin:.8mm 0 1mm}.kyr{color:#64748b;font-size:7pt}
 .kbc{padding:0 4mm 1.5mm;text-align:center}.kbcs{height:8mm;direction:ltr}.kbcs svg{width:100%;height:100%;display:block}.kbct{font-size:7pt;letter-spacing:.5mm;direction:ltr}
 .kback .bk-t{color:#fff;text-align:center;font-weight:700;font-size:9pt;padding:1.5mm}.kback .bk-b{padding:3mm;font-size:8pt;line-height:1.7;flex:1}.kback .bk-f{font-size:6.5pt;color:#64748b;text-align:center;padding:1mm 2mm}
 .noprint{display:block}@media print{.noprint{display:none}}`;
@@ -65,7 +81,7 @@ function cardsBody(list, d, sides) {
 let cv = { dept: '', stage: '', section: '', q: '', off: new Set(), sides: 'both', limit: 100 };
 function cardStudents() {
   const u = me();
-  return live('students').filter(s => (isAdmin() || myDepts().includes(s.deptId)) && (!cv.dept || s.deptId === cv.dept) && (!cv.stage || String(s.stage) === cv.stage) && (!cv.section || s.section === cv.section) && (!cv.q || (s.name + ' ' + (s.studentNo || '') + ' ' + (s.cardNo || '')).includes(cv.q))).sort((a, b) => (a.stage - b.stage) || byName(a, b));
+  return live('students').filter(s => (isAdmin() || myDepts().includes(s.deptId)) && (!cv.dept || s.deptId === cv.dept) && (!cv.stage || String(s.stage) === cv.stage) && (!cv.section || s.section === cv.section) && qm(s.name + ' ' + (s.studentNo || '') + ' ' + (s.cardNo || ''), cv.q)).sort((a, b) => (a.stage - b.stage) || byName(a, b));
 }
 function idcardsScreen(el) {
   const d = cardDesign(), admin = isAdmin();
@@ -77,8 +93,9 @@ function idcardsScreen(el) {
   const inp = (k, l, t) => `<label class="f">${l}<input data-d="${k}" type="${t || 'text'}" value="${esc(d[k])}"${dis}></label>`;
   el.innerHTML = `<style>${CARD_CSS.replace(/\.ksheet\{[^}]*\}/, '')}.cprev{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin:10px 0}.cprev .cd{box-shadow:0 1px 6px #0003}.inl{display:inline-flex;gap:4px;align-items:center;margin:2px 8px 2px 0}</style>
   <div class="card"><h2>🪪 تصميم الهوية</h2>${admin ? '' : '<p class="muted">يضبط مدير النظام التصميم الموحّد. يمكنك الطباعة به من الأسفل.</p>'}
-   <div class="cprev" id="cpv">${cardFace(sample, d, 'front')}${cardFace(sample, d, 'back')}</div>
+   <p class="muted" id="cpHint">💡 انقر على أي جزء في المعاينة (الترويسة، الاسم، الباركود، النص…) لتغيير لونه وخطه وحجمه. وانقر على مربع الصورة لرفع صورة الطالب.</p><div class="cprev" id="cpv">${cardFace(sample, d, 'front')}${cardFace(sample, d, 'back')}</div>
    <div class="row">${inp('title', 'عنوان البطاقة')}${inp('year', 'العام الدراسي (مثال 2026-2027)')}${inp('footer', 'نص أسفل الظهر (اتركه فارغاً لاسم الجامعة والكلية)')}</div>
+   <div class="row"><label class="f">الخط العام للبطاقة<select data-d="font"${dis}>${CARD_FONTS.map(f => `<option value="${esc(f[0])}"${(d.font || '') === f[0] ? ' selected' : ''}>${f[1]}</option>`).join('')}</select></label></div>
    <div class="row"><label class="f">لون البطاقة (فارغ = لون الثيم)<input data-d="color" type="color" value="${d.color || brand().color}"${dis}></label><label class="f">شكل الترويسة<select data-d="style"${dis}><option value="band"${d.style === 'band' ? ' selected' : ''}>شريط ملوّن</option><option value="plain"${d.style === 'plain' ? ' selected' : ''}>بسيط</option></select></label><label class="f">استدارة الزوايا (مم)<input data-d="radius" type="number" min="0" max="8" step="0.5" value="${esc(d.radius)}"${dis}></label>
     <label class="f">الرمز المطبوع (الباركود)<select data-d="codeSource"${dis}><option value="card"${d.codeSource === 'card' ? ' selected' : ''}>رقم البطاقة (وإن لم يوجد فالرقم الجامعي)</option><option value="student"${d.codeSource === 'student' ? ' selected' : ''}>الرقم الجامعي</option></select></label></div>
    <div>${chk('showLogo', 'الشعار')}${chk('showUniv', 'الجامعة')}${chk('showCollege', 'الكلية')}${chk('showDept', 'القسم')}${chk('showStage', 'المرحلة')}${chk('showSection', 'الشعبة')}${chk('showNo', 'الرقم الجامعي')}${chk('showPhoto', 'مكان الصورة')}${chk('showBarcode', 'الباركود')}</div>
@@ -98,8 +115,25 @@ function idcardsScreen(el) {
    ${list.length > cv.limit ? '<div class="row end" style="padding:10px"><button class="btn ghost" id="cvMore">عرض المزيد</button></div>' : ''}</div>`;
   const rerender = () => idcardsScreen(el);
   const readD = () => { const o = {}; el.querySelectorAll('[data-d]').forEach(i => { o[i.dataset.d] = i.type === 'checkbox' ? i.checked : i.value; }); return o; };
-  el.querySelectorAll('[data-d]').forEach(i => { i.oninput = i.onchange = () => { const nd = Object.assign({}, CARD_DEF, readD()); $('#cpv').innerHTML = cardFace(sample, nd, 'front') + cardFace(sample, nd, 'back'); el._d = nd; }; });
-  const curD = () => Object.assign({}, d, el._d || {});
+  let parts = JSON.parse(JSON.stringify(d.parts || {}));
+  const nowD = () => Object.assign({}, CARD_DEF, readD(), { parts });
+  const refresh = () => { const nd = nowD(); $('#cpv').innerHTML = cardFace(sample, nd, 'front') + cardFace(sample, nd, 'back'); el._d = nd; };
+  el.querySelectorAll('[data-d]').forEach(i => { i.oninput = i.onchange = refresh; });
+  $('#cpv').onclick = e => {
+    const t = e.target.closest('[data-part]'); if (!t) return;
+    const pt = t.dataset.part;
+    if (pt === 'photo') {
+      const sid = t.closest('[data-sid]') ? t.closest('[data-sid]').dataset.sid : '';
+      const st = sid && get('students', sid);
+      if (!st) return toast('اختر طالباً حقيقياً من القائمة أسفل الصفحة أولاً (المعاينة تعرض أول طالب محدّد)', true);
+      if (!can('manageStudents')) return toast('لا تملك صلاحية رفع صور الطلبة', true);
+      return pickFile(async f => { try { await setPhoto(st, f, true); toast('تم رفع صورة ' + st.name); refresh(); } catch (err) { toast(err.message, true); } });
+    }
+    if (!admin) return toast('تعديل التصميم لمدير النظام فقط', true);
+    partEditor(pt, parts, refresh);
+  };
+  el.querySelector('#cpHint') && (el.querySelector('#cpHint').onclick = null);
+  const curD = () => Object.assign({}, d, el._d || {}, { parts });
   if (admin) {
     $('#cdSave').onclick = async () => { await saveRec('settings', Object.assign({ id: 'card', deleted: false }, get('settings', 'card'), curD())); toast('تم حفظ تصميم الهوية'); };
     $('#cdDef').onclick = async () => { if (!confirm('استرجاع التصميم الافتراضي؟')) return; await saveRec('settings', Object.assign({ id: 'card', deleted: false }, CARD_DEF)); toast('تم'); rerender(); };
@@ -122,4 +156,31 @@ function idcardsScreen(el) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' })); a.download = 'هويات-الطلبة-' + today() + '.html'; document.body.appendChild(a); a.click(); a.remove();
   };
   if ($('#cvCsv')) $('#cvCsv').onclick = () => downloadCsv('هويات-' + today() + '.csv', [['الاسم', 'المرحلة', 'الشعبة', 'الرقم الجامعي', 'رقم البطاقة', 'الرمز المطبوع', 'القسم']].concat(chosen.map(s => [s.name, STAGE[s.stage] || '', s.section || '', s.studentNo || '', s.cardNo || '', printCode(s, curD()), deptName(s.deptId)])));
+}
+
+/** نافذة تخصيص جزء من الهوية */
+function partEditor(part, parts, onChange) {
+  const p = parts[part] = parts[part] || {};
+  const col = (k, l) => `<label class="f">${l}<span class="row" style="gap:6px"><input type="color" data-pk="${k}" value="${/^#[0-9a-f]{6}$/i.test(p[k] || '') ? p[k] : (k === 'bg' ? '#ffffff' : '#000000')}"><label class="inl"><input type="checkbox" data-pu="${k}"${p[k] ? ' checked' : ''}> مفعّل</label></span></label>`;
+  showModal('تخصيص: ' + (CARD_PARTS[part] || part), `<div id="peF">
+   <div class="row">${col('color', 'لون النص')}${col('bg', 'لون الخلفية')}</div>
+   <div class="row"><label class="f">الخط<select data-pk="font">${CARD_FONTS.map(f => `<option value="${esc(f[0])}"${(p.font || '') === f[0] ? ' selected' : ''}>${f[1]}</option>`).join('')}</select></label>
+    <label class="f">الحجم (pt، 0 = تلقائي)<input type="number" data-pk="size" min="0" max="40" step="0.5" value="${Number(p.size) || 0}"></label></div>
+   <div class="row"><label class="f">السماكة<select data-pk="bold"><option value="">تلقائي</option><option value="y"${p.bold === 'y' ? ' selected' : ''}>غامق</option><option value="n"${p.bold === 'n' ? ' selected' : ''}>عادي</option></select></label>
+    <label class="f">المحاذاة<select data-pk="align"><option value="">تلقائي</option><option value="right"${p.align === 'right' ? ' selected' : ''}>يمين</option><option value="center"${p.align === 'center' ? ' selected' : ''}>وسط</option><option value="left"${p.align === 'left' ? ' selected' : ''}>يسار</option></select></label></div>
+   <label class="inl"><input type="checkbox" data-pk="hide"${p.hide ? ' checked' : ''}> إخفاء هذا الجزء</label>
+   <div class="row end"><button type="button" class="btn ghost" id="peReset">إعادة الجزء للأصل</button><button type="button" class="btn" id="peOk">تم</button></div></div>`);
+  const read = () => {
+    document.querySelectorAll('#peF [data-pk]').forEach(i => {
+      const k = i.dataset.pk;
+      if (k === 'color' || k === 'bg') { const u = document.querySelector(`#peF [data-pu="${k}"]`); p[k] = u.checked ? i.value : ''; }
+      else if (k === 'hide') p.hide = i.checked;
+      else if (k === 'size') p.size = Number(i.value) || 0;
+      else p[k] = i.value;
+    });
+    onChange();
+  };
+  document.querySelectorAll('#peF input,#peF select').forEach(i => { i.oninput = i.onchange = () => { if (i.dataset.pk && (i.dataset.pk === 'color' || i.dataset.pk === 'bg')) document.querySelector(`#peF [data-pu="${i.dataset.pk}"]`).checked = true; read(); }; });
+  $('#peReset').onclick = () => { delete parts[part]; onChange(); closeModal(); };
+  $('#peOk').onclick = () => { read(); closeModal(); };
 }

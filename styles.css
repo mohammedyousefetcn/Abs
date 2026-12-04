@@ -142,3 +142,6 @@ html,body{overflow-x:hidden}
 th.sa::after{content:' ▲';font-size:.7em;opacity:.7}
 th.sd::after{content:' ▼';font-size:.7em;opacity:.7}
 th[data-sort-armed]{user-select:none}
+.lseg{display:flex;gap:0;margin:6px 0 12px;border:2px solid var(--p);border-radius:12px;overflow:hidden}
+.lseg a{flex:1;padding:10px 6px;text-align:center;font-weight:700;text-decoration:none;color:var(--p);background:#fff;font-size:.95rem}
+.lseg a.on{background:var(--p);color:#fff}

@@ -5,7 +5,7 @@ const KIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'ف�
 const SKIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'فني', head: 'رئيس قسم', rapporteur: 'مقرر قسم', affairs: 'مسؤول شؤون الطلبة', dean: 'عميد الكلية', branchhead: 'رئيس فرع', asst_sci: 'معاون العميد للشؤون العلمية', asst_adm: 'معاون العميد للشؤون الإدارية', asst_stu: 'معاون العميد لشؤون الطلبة', kiosk: 'شاشة قاعة (QR)', admin: 'مدير النظام' };
 const STAGE = { 1: 'الأولى', 2: 'الثانية', 3: 'الثالثة', 4: 'الرابعة' };
 const STATUS = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'حضر الساعة الأولى فقط', plast: 'حضر الساعة الأخيرة فقط' };
-const APP_BUILD = '2.2';
+const APP_BUILD = '2.3';
 const BSHORT = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'أول ساعة', plast: 'آخر ساعة' };
 const BADGE = { absent: 'bad', excused: 'exc', pfirst: 'part', plast: 'part' };
 const isPartial = st => st === 'pfirst' || st === 'plast';
@@ -162,8 +162,8 @@ function navItems() {
   n.push(['settings', 'الإعدادات والحساب']);
   return n;
 }
-const waLink = () => CFG.AUTHOR_PHONE ? `<a href="https://wa.me/${'964' + String(CFG.AUTHOR_PHONE).replace(/^0/, '')}" target="_blank" rel="noopener" dir="ltr">${esc(CFG.AUTHOR_PHONE)} (واتساب)</a>` : '';
-const footer = () => `<div class="foot">${esc(brand().university || '')} — ${esc(brand().college || '')}<br>تصميم وتطوير: ${esc(CFG.AUTHOR || '')} · <span dir="ltr">${esc(CFG.AUTHOR_EMAIL || '')}</span> · ${waLink()} · الإصدار ${esc(APP_BUILD)}${CFG.VERSION !== APP_BUILD ? ' ⚠' : ''}</div>`;
+const waLink = () => { const ph = brand().authorPhone; return ph ? `<a href="https://wa.me/${'964' + String(ph).replace(/^0/, '')}" target="_blank" rel="noopener" dir="ltr">${esc(ph)} (واتساب)</a>` : ''; };
+const footer = () => `<div class="foot">${esc(brand().university || '')} — ${esc(brand().college || '')}<br>تصميم وتطوير: ${esc(brand().author)} · <span dir="ltr">${esc(brand().authorEmail)}</span> · ${waLink()} · الإصدار ${esc(APP_BUILD)}${CFG.VERSION !== APP_BUILD ? ' ⚠' : ''}</div>`;
 const logoImg = () => `<img src="${esc(brand().logo || 'logo.png')}" class="logo" alt="" onerror="this.remove()">`;
 function renderShell() {
   $('#app').innerHTML = `<div class="shell">
@@ -200,13 +200,13 @@ function render() {
 function renderLogin(msg) {
   applyBrand();
   $('#app').innerHTML = `<div class="login"><div class="card" style="text-align:center">${logoImg().replace('class="logo"', 'class="logo" style="margin:0 auto 8px;width:80px;height:80px"')}<h2 style="margin-bottom:2px">${esc(brand().university || '')}</h2><div class="brand-c" style="color:var(--pd);font-weight:700">${esc(brand().college || '')}</div>
-  <p class="muted">نظام متابعة غيابات الطلبة</p><div style="text-align:right">
+  <div class="lseg"><a href="#" class="on">👨‍🏫 الكادر (تدريسي / موظف)</a><a href="#" id="toStu">🎓 دخول الطلبة</a></div><p class="muted" style="margin:4px 0">تسجيل دخول الكادر</p><div style="text-align:right">
   ${msg ? `<p style="color:var(--bad)">${esc(msg)}</p>` : ''}
   <form id="lf"><label class="f">اسم المستخدم<input name="u" autocomplete="username" required></label>
   <label class="f">كلمة المرور<input name="p" type="password" autocomplete="current-password" required></label>
   ${CFG.API_URL ? `<input type="hidden" name="url" value="${esc(state.apiUrl)}">` : `<label class="f">رابط الخدمة (Apps Script)<input name="url" value="${esc(state.apiUrl)}" placeholder="https://script.google.com/macros/s/.../exec" dir="ltr"></label>`}
   <button class="btn" style="width:100%">دخول</button></form>
-  <p class="muted" id="lmsg"></p><p style="text-align:center"><a href="#student" id="toStu">دخول الطلبة ←</a></p></div>${footer()}</div></div>`;
+  <p class="muted" id="lmsg"></p></div>${footer()}</div></div>`;
   $('#toStu').onclick = e => { e.preventDefault(); studentBoot(); };
   $('#lf').onsubmit = async e => {
     e.preventDefault();
@@ -244,11 +244,12 @@ function homeScreen(el) {
      <div class="mc-sub"><span class="badge ${ty === 'lab' ? 'exc' : 'ok'}">${TYPE[ty]}</span>${alt ? ' <span class="badge warn">بديل</span>' : ''} المرحلة ${STAGE[s.stage] || ''}${s.section ? ' — شعبة ' + esc(s.section) : ''}</div>
      <div class="mc-sub">سُجّلت ${recordedCount(s.id, ty)} من ${planOf(s, ty)} محاضرة</div><button class="btn">تسجيل الغياب</button></div>`;
   }).join('');
-  el.innerHTML = `${isStaff ? `<h2 style="font-size:1.4rem">موادي</h2>${cards ? `<div class="grid mygrid">${cards}</div>` : '<div class="card empty">لم تُخصَّص لك مواد بعد. تواصل مع مدير النظام.</div>'}` : `<div class="grid kpis">
+  const kp = `<div class="grid kpis">
    <div class="kpi click" data-k="hSess"><b>${ss.length}</b><span>محاضرات مسجلة اليوم</span></div>
    <div class="kpi click" data-k="hAbs"><b>${ab}</b><span>غيابات اليوم</span></div>
    <div class="kpi click" data-k="hStu"><b>${live('students').length}</b><span>الطلبة</span></div>
-   <div class="kpi click" data-k="hSub"><b>${mySubjects().length}</b><span>المواد</span></div></div>
+   <div class="kpi click" data-k="hSub"><b>${mySubjects().length}</b><span>المواد</span></div></div>`;
+  el.innerHTML = `${isStaff ? `${kp}<h2 style="font-size:1.4rem;margin-top:14px">موادي</h2>${cards ? `<div class="grid mygrid">${cards}</div>` : '<div class="card empty">لم تُخصَّص لك مواد بعد. تواصل مع مدير النظام.</div>'}` : `${kp}
    <div class="card" style="margin-top:14px"><h2>إجراءات سريعة</h2><div class="row">
    ${can('recordAttendance') ? '<button class="btn" data-go="attend">تسجيل غياب محاضرة</button>' : ''}${can('viewReports') ? '<button class="btn ghost" data-go="reports">التقارير</button>' : ''}</div>
    ${!mySubjects().length ? '<p class="muted">لا توجد مواد بعد. أضِف المواد من قسم «المواد الدراسية».</p>' : ''}</div>`}
@@ -345,7 +346,7 @@ async function nfcStart(list, rerender) {
 function cardPanel(list) {
   const c = att.card; if (!c) return '';
   const u = c.unk;
-  const res = u && u.q ? list.filter(x => !x.cardNo && x.name.includes(u.q)).slice(0, 6) : [];
+  const res = u && u.q ? list.filter(x => !x.cardNo && qm(x.name, u.q)).slice(0, 6) : [];
   return `<div class="card cardbox"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>📇 وضع البطاقات</b><span class="grow"></span><span class="badge ok">حاضر ${c.scanned.size} من ${list.length}</span><button class="btn ghost sm" id="cNfc">${c.nfc ? 'NFC يعمل ✓' : '📱 تشغيل NFC'}</button><button class="btn danger sm" id="cOff">إنهاء الوضع</button></div>
    <input id="cIn" class="cin" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="مرّر البطاقة على القارئ…" aria-label="قارئ البطاقات">
    <div class="clast${c.last && c.last.bad ? ' bad' : ''}" id="cLast">${c.last ? esc(c.last.msg) : 'الجميع «غائب» حتى تُمرَّر بطاقته. ثم اضغط «حفظ المحاضرة».'}</div>
@@ -400,7 +401,7 @@ function attendScreen(el) {
   <div class="card" style="padding:0">
    <div class="filters" style="padding:10px;margin:0"><input type="search" id="aQ" placeholder="بحث عن طالب…" value="${esc(att.q)}"><button class="btn ghost sm" id="aAll">الكل حاضر</button></div>
    ${list.length ? `<div class="bhead"><span class="n"></span><span class="nm"></span>${Object.keys(STATUS).map(k => `<span class="bc">${BSHORT[k]}</span>`).join('')}</div>` : ''}
-   <div id="aList">${list.length ? list.filter(x => !q || x.name.includes(q)).map((x, i) => { const cur = att.states[x.id] || 'present'; return `<div class="stu ${att.states[x.id] || ''}" data-id="${x.id}"><span class="n">${i + 1}</span><span class="nm">${esc(x.name)}${x.section ? ' <span class="muted">(' + esc(x.section) + ')</span>' : ''}${leaveFor(x, att.date) ? ' <span class="badge exc">إجازة</span>' : ''}</span>${Object.keys(STATUS).map(k => `<span class="bc"><span class="bub b-${k}${k === cur ? ' on' : ''}" data-s="${k}" role="radio" aria-checked="${k === cur}" aria-label="${STATUS[k]}"></span></span>`).join('')}</div>`; }).join('') : '<div class="empty">لا يوجد طلبة مطابقون لهذه المادة/المرحلة/الشعبة.</div>'}</div>
+   <div id="aList">${list.length ? list.filter(x => qm(x.name + ' ' + (x.studentNo || ''), q)).map((x, i) => { const cur = att.states[x.id] || 'present'; return `<div class="stu ${att.states[x.id] || ''}" data-id="${x.id}"><span class="n">${i + 1}</span><span class="nm">${esc(x.name)}${x.section ? ' <span class="muted">(' + esc(x.section) + ')</span>' : ''}${leaveFor(x, att.date) ? ' <span class="badge exc">إجازة</span>' : ''}</span>${Object.keys(STATUS).map(k => `<span class="bc"><span class="bub b-${k}${k === cur ? ' on' : ''}" data-s="${k}" role="radio" aria-checked="${k === cur}" aria-label="${STATUS[k]}"></span></span>`).join('')}</div>`; }).join('') : '<div class="empty">لا يوجد طلبة مطابقون لهذه المادة/المرحلة/الشعبة.</div>'}</div>
    <div class="sticky-save"><span>غائب <b>${cnt.absent}</b> · مجاز <b>${cnt.excused}</b> · أول ساعة <b>${cnt.pfirst}</b> · آخر ساعة <b>${cnt.plast}</b> · من ${list.length}</span><span class="grow"></span>
     ${can('exportData') ? '<button class="btn ghost sm" id="aExp">تصدير الكشف</button>' : ''}${att.existing && can('deleteAttendance') ? '<button class="btn danger sm" id="aDel">حذف المحاضرة</button>' : ''}${locked ? '' : `<button class="btn" id="aSave">${att.existing ? 'حفظ التعديل' : 'حفظ المحاضرة'}</button>`}</div></div>`;
   const rerender = () => attendScreen(el);
@@ -500,7 +501,7 @@ function reportsScreen(el) {
   const C = calc(rf);
   let rows = C.rows.filter(r => r.total > 0 || rf.level === '');
   if (rf.level) rows = rows.filter(r => rf.level === 'any' ? (r.level === 'warn' || r.level === 'ban') : r.level === rf.level);
-  if (rf.q) rows = rows.filter(r => r.st.name.includes(rf.q));
+  if (rf.q) rows = rows.filter(r => qm(r.st.name + ' ' + (r.st.studentNo || ''), rf.q));
   rows.sort((a, b) => b.pct - a.pct || b.absent - a.absent);
   const totAbs = C.rows.reduce((s, r) => s + r.weighted, 0), totPos = C.rows.reduce((s, r) => s + r.total, 0);
   const warnCnt = C.rows.filter(r => r.level === 'warn' || r.level === 'ban').length;
@@ -736,7 +737,7 @@ function manageScreen(kind) {
     let rows = live(C.table).filter(r => C.rowFilter ? C.rowFilter(r) : (C.noDept ? true : (myDeptFilter(r) || (kind === 'users' && r.id === me().id))));
     if (multiDept() && V.dept && !C.noDept) rows = rows.filter(r => r.deptId === V.dept);
     if (V.stage) rows = rows.filter(r => String(r.stage) === V.stage);
-    if (V.q) rows = rows.filter(r => (r.name + ' ' + (r.studentNo || '') + ' ' + (r.username || '')).includes(V.q));
+    if (V.q) rows = rows.filter(r => qm(r.name + ' ' + (r.studentNo || '') + ' ' + (r.username || ''), V.q));
     if (kind === 'leaves') rows.sort((a, b) => b.from.localeCompare(a.from)); else rows.sort(byName);
     el.innerHTML = `<div class="filters"><input type="search" id="mq" placeholder="بحث…" value="${esc(V.q)}">
       ${C.stageFilter ? `<select id="ms"><option value="">كل المراحل</option>${optStages().map(o => `<option value="${o[0]}"${o[0] === V.stage ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>` : ''}
@@ -792,7 +793,7 @@ function leaveForm(rec, el) {
   const paint = () => {
     const q = $('#lvQ').value.trim(); const box = $('#lvRes');
     if (!q) { box.innerHTML = ''; return; }
-    const m = pool().filter(x => (x.name + ' ' + (x.studentNo || '')).includes(q)).sort(byName).slice(0, 8);
+    const m = pool().filter(x => qm(x.name + ' ' + (x.studentNo || ''), q)).sort(byName).slice(0, 8);
     box.innerHTML = m.map(x => `<div class="lvopt" data-s="${x.id}">${esc(x.name)} <span class="muted">${STAGE[x.stage] || ''}${x.section ? ' / ' + esc(x.section) : ''} — ${esc(deptName(x.deptId))}</span></div>`).join('') || '<div class="muted">لا نتائج</div>';
   };
   $('#lvQ').oninput = paint;
@@ -1019,7 +1020,7 @@ const THEMES = [['#0f766e', 'أخضر مزرق'], ['#1d4ed8', 'أزرق'], ['#7c
 function brand() {
   let c = null; try { c = JSON.parse(localStorage.getItem('abs-brand') || 'null'); } catch (e) {}
   const b = get('settings', 'brand') || c || {};
-  return { appName: b.appName || 'تسجيل حضور الطلبة', university: b.university != null && b.university !== '' ? b.university : (CFG.UNIVERSITY || ''), college: b.college != null && b.college !== '' ? b.college : (CFG.COLLEGE || ''), logo: b.logo || '', color: b.color || '#0f766e' };
+  return { appName: b.appName || 'تسجيل حضور الطلبة', university: b.university != null && b.university !== '' ? b.university : (CFG.UNIVERSITY || ''), college: b.college != null && b.college !== '' ? b.college : (CFG.COLLEGE || ''), logo: b.logo || '', color: b.color || '#0f766e', aboutText: b.aboutText || 'نظام متابعة غيابات الطلبة (يعمل بدون إنترنت)', author: b.author || CFG.AUTHOR || '', authorEmail: b.authorEmail || CFG.AUTHOR_EMAIL || '', authorPhone: b.authorPhone || CFG.AUTHOR_PHONE || '' };
 }
 function shade(hex, k) { const n = parseInt(hex.slice(1), 16); const f = v => Math.max(0, Math.min(255, Math.round(v * k))); return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(f).map(v => v.toString(16).padStart(2, '0')).join(''); }
 function applyBrand() {
@@ -1100,8 +1101,9 @@ function settingsScreen(el) {
   ${isAdmin() ? brandCard() : ''}
   ${can('forceLogout') ? '<div class="card"><h2>إنهاء جلسات المستخدمين</h2><p class="muted">يختار المسؤول من يُطلب منهم تسجيل الدخول من جديد (على كل أجهزتهم). بياناتهم غير المرفوعة تبقى محفوظة وتُرفع بعد دخولهم. يتطلب اتصالاً بالإنترنت.</p><button class="btn" id="sForce">اختيار المستخدمين…</button></div>' : ''}
   ${isAdmin() ? '<div class="card"><h2>تصفير البرنامج</h2><p class="muted">يحذف كل البيانات ويعيد البرنامج فارغاً. يطلب كلمة مرور مدير النظام مرة أخرى.</p><button class="btn d" id="sReset" style="background:#dc2626">تصفير البرنامج كاملاً</button></div>' : ''}
-  <div class="card"><h2>حول التطبيق</h2><p>${esc(brand().university || '')} — ${esc(brand().college || '')}<br>نظام متابعة غيابات الطلبة (يعمل بدون إنترنت)<br>تصميم وتطوير: <b>${esc(CFG.AUTHOR || '')}</b><br><span dir="ltr">${esc(CFG.AUTHOR_EMAIL || '')}</span><br>${waLink()}<br>الإصدار ${esc(APP_BUILD)}</p>${CFG.VERSION !== APP_BUILD ? '<p style="color:#dc2626;font-weight:bold">⚠ ملف config.js قديم أو ناقص (رقمه ' + esc(CFG.VERSION || '؟') + '). أعد رفع كل ملفات مجلد app إلى GitHub.</p>' : ''}</div>`;
+  <div class="card"><h2>حول التطبيق</h2><p>${esc(brand().university || '')} — ${esc(brand().college || '')}<br><span style="white-space:pre-wrap">${esc(brand().aboutText)}</span><br>تصميم وتطوير: <b>${esc(brand().author)}</b><br><span dir="ltr">${esc(brand().authorEmail)}</span><br>${waLink()}<br>الإصدار ${esc(APP_BUILD)}</p>${isAdmin() ? '<button class="btn ghost sm" id="abEdit">✏️ تعديل «حول التطبيق»</button>' : ''}${CFG.VERSION !== APP_BUILD ? '<p style="color:#dc2626;font-weight:bold">⚠ ملف config.js قديم أو ناقص (رقمه ' + esc(CFG.VERSION || '؟') + '). أعد رفع كل ملفات مجلد app إلى GitHub.</p>' : ''}</div>`;
   if (isAdmin()) { bindBrand(); $('#sReset').onclick = resetAllModal; }
+  if ($('#abEdit')) $('#abEdit').onclick = () => { const b = brand(); openForm({ title: 'تعديل «حول التطبيق»', fields: [{ key: 'aboutText', label: 'وصف التطبيق', type: 'textarea' }, { key: 'author', label: 'تصميم وتطوير (الاسم)' }, { key: 'authorEmail', label: 'البريد الإلكتروني' }, { key: 'authorPhone', label: 'رقم الهاتف / واتساب' }], values: { aboutText: b.aboutText, author: b.author, authorEmail: b.authorEmail, authorPhone: b.authorPhone }, onSave: async v => { await saveRec('settings', Object.assign({ id: 'brand', deleted: false }, get('settings', 'brand'), v)); applyBrand(); toast('تم الحفظ'); render(); } }); };
   if ($('#sForce')) $('#sForce').onclick = forceLogoutModal;
   $('#sNow').onclick = () => syncNow(true);
   $('#sFull').onclick = async () => { state.since = 0; await metaSet('since', 0); await syncNow(true); toast('تمت إعادة التنزيل'); };
@@ -1174,7 +1176,7 @@ const AUDIT_ACT = { record: 'تسجيل محاضرة', edit: 'تعديل حضو�
 let af = { act: '', q: '', limit: 100 };
 function auditScreen(el) {
   const all = live('audit').sort((a, b) => b.at - a.at);
-  const rows = all.filter(r => (!af.act || r.action === af.act) && (!af.q || [r.userName, r.subjectName, r.detail].join(' ').includes(af.q)));
+  const rows = all.filter(r => (!af.act || r.action === af.act) && qm([r.userName, r.subjectName, r.detail].join(' '), af.q));
   const fmt = t => new Date(t).toLocaleString('ar-IQ', { dateStyle: 'short', timeStyle: 'short' });
   const what = r => r.sessionId ? `${esc(r.subjectName || '')} — ${TYPE[r.type || 'theory']} — محاضرة ${r.lectureNo || ''}${r.date ? ' (' + esc(r.date) + ')' : ''}` : '';
   el.innerHTML = `<div class="card"><h2>سجل التعديلات</h2><p class="muted">يُسجَّل تلقائياً في الخادم من فعل ماذا ومتى، ولا يمكن تعديله من التطبيق. يظهر هنا بعد المزامنة.</p>
@@ -1247,7 +1249,7 @@ function staffScreen(el) {
   let rows = staffRows();
   if (sview.kind) rows = rows.filter(r => r.kind === sview.kind);
   if (multiDept() && sview.dept) rows = rows.filter(r => r.depts.includes(sview.dept));
-  if (sview.q) rows = rows.filter(r => (r.name + ' ' + (r.user ? r.user.username : '') + ' ' + r.phone).includes(sview.q));
+  if (sview.q) rows = rows.filter(r => qm(r.name + ' ' + (r.user ? r.user.username : '') + ' ' + r.phone, sview.q));
   rows.sort(byName);
   const kinds = admin ? Object.entries(SKIND) : [['teacher', SKIND.teacher], ['lab', SKIND.lab], ['tech', SKIND.tech]];
   el.innerHTML = `<div class="filters"><input type="search" id="sq" placeholder="بحث بالاسم أو اسم المستخدم أو الهاتف…" value="${esc(sview.q)}">

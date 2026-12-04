@@ -23,12 +23,12 @@ function studentShell(inner) {
 }
 function studentLogin(msg, mode) {
   const act = mode === 'act';
-  studentShell(`<h3 style="text-align:center;margin:0 0 6px">${act ? 'تفعيل حساب الطالب' : 'دخول الطلبة'}</h3>${msg ? `<p style="color:var(--bad)">${esc(msg)}</p>` : ''}
+  studentShell(`<div class="lseg"><a href="#" id="sStaff">👨‍🏫 الكادر (تدريسي / موظف)</a><a href="#" class="on">🎓 الطلبة</a></div><h3 style="text-align:center;margin:0 0 6px">${act ? 'تفعيل حساب الطالب' : 'دخول الطلبة'}</h3>${msg ? `<p style="color:var(--bad)">${esc(msg)}</p>` : ''}
    <form id="sf"><label class="f">الرقم الجامعي<input name="no" inputmode="numeric" autocomplete="username" required dir="ltr"></label>
    ${act ? '<label class="f">رمز التفعيل (من الإدارة)<input name="code" inputmode="numeric" required dir="ltr"></label><label class="f">كلمة مرور جديدة (6 رموز فأكثر)<input name="p" type="password" minlength="6" autocomplete="new-password" required></label>' : '<label class="f">كلمة المرور<input name="p" type="password" autocomplete="current-password" required></label>'}
    ${state.apiUrl || CFG.API_URL ? '' : '<label class="f">رابط الخدمة<input name="url" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec"></label>'}
    <button class="btn" style="width:100%">${act ? 'تفعيل ودخول' : 'دخول'}</button></form>
-   <p style="text-align:center;margin:10px 0 0"><a href="#" id="sSw">${act ? 'لدي حساب مفعّل' : 'تفعيل الحساب لأول مرة'}</a> · <a href="#" id="sStaff">دخول الموظفين</a></p><p class="muted" id="sMsg"></p>`);
+   <p style="text-align:center;margin:10px 0 0"><a href="#" id="sSw">${act ? 'لدي حساب مفعّل' : 'تفعيل الحساب لأول مرة'}</a></p><p class="muted" id="sMsg"></p>`);
   $('#sSw').onclick = e => { e.preventDefault(); studentLogin('', act ? '' : 'act'); };
   $('#sStaff').onclick = e => { e.preventDefault(); SM.on = false; location.hash = ''; if (state.user && !state.locked) render(); else renderLogin(); };
   $('#sf').onsubmit = async e => {
@@ -58,9 +58,9 @@ async function studentHome() {
   if (!SM.poll) SM.poll = setInterval(async () => {
     if (!sLoad() || !navigator.onLine) return;
     try { const r = await sapi('studentMe'); if (r.ok) { stuNotifyDiff(SM.data, r); const had = SM.data; SM.data = r; sCache(r); if (['notices', 'grades'].includes(SM.tab) || (had && had.notices && had.notices.length !== r.notices.length)) paintStudent(); } } catch (e) { }
-  }, 60000);
+  }, 30000);
 }
-async function saveBrandHint() { }
+async function saveBrandHint(b) { try { const o = JSON.parse(localStorage.getItem('abs-brand') || '{}'); localStorage.setItem('abs-brand', JSON.stringify(Object.assign(o, b))); } catch (e) { } }
 const stuPos = () => new Promise(res => { const d = SM.data; if (!(d && d.attend && d.attend.geo) || !navigator.geolocation) return res({}); navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude }), () => res({}), { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }); });
 function paintStudent() {
   const ses = sLoad(); if (!ses) return;

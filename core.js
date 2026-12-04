@@ -200,7 +200,11 @@ function setStatus(s) { state.status = s; emit('status'); }
 
 window.addEventListener('online', () => syncNow());
 window.addEventListener('offline', () => setStatus('offline'));
-let _tk = 0; setInterval(() => { _tk++; if (state.token && navigator.onLine && (!document.hidden || _tk % 2 === 0)) syncNow(); }, 30000);
+let _tk = 0; setInterval(() => { _tk++; if (state.token && navigator.onLine && true) syncNow(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state.token) syncNow(); });
 window.addEventListener('focus', () => { if (state.token) syncNow(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'abs-sync') syncNow(); });
+
+/* مطابقة بحث موحّدة: تتجاهل التشكيل والهمزات والياء/الألف المقصورة والتاء المربوطة، وكل كلمة مكتوبة شرط */
+function qNorm(s) { return String(s == null ? '' : s).toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)); }
+function qm(text, q) { q = qNorm(q).trim(); if (!q) return true; const t = qNorm(text); return q.split(/\s+/).every(w => t.includes(w)); }

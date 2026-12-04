@@ -20,7 +20,7 @@ async function presenceLoad(el) {
 }
 function presenceScreen(el, noLoad) {
   clearInterval(PR.timer);
-  const rows = PR.rows.filter(u => (!PR.role || u.role === PR.role) && (!PR.st || pStatus(u)[0] === PR.st) && (!PR.q || (u.name + ' ' + u.username).includes(PR.q)))
+  const rows = PR.rows.filter(u => (!PR.role || u.role === PR.role) && (!PR.st || pStatus(u)[0] === PR.st) && qm(u.name + ' ' + u.username, PR.q))
     .sort((a, b) => (b.online - a.online) || (b.loggedIn - a.loggedIn) || (b.lastSeen || 0) - (a.lastSeen || 0));
   const n = f => PR.rows.filter(f).length;
   el.innerHTML = `<div class="card"><h2>المتصلون وحالة الدخول</h2><p class="muted">«متصل الآن» = أرسل نشاطاً خلال آخر 3 دقائق. «مسجَّل الدخول» = لديه جلسة سارية على جهاز. يتحدّث تلقائياً كل 30 ثانية${PR.at ? ' · آخر تحديث ' + new Date(PR.at).toLocaleTimeString('ar-IQ') : ''}.</p>
@@ -58,7 +58,7 @@ function followData() {
     if (inScope(d)) people.push({ u, ts, deptId: d, key: u.id, name: u.name });
   });
   live('teachers').filter(t => !used.has(t.id) && inScope(t.deptId)).forEach(t => people.push({ u: null, ts: [t], deptId: t.deptId, key: t.id, name: t.name }));
-  let list = people.filter(p => (!FU.dept || p.deptId === FU.dept) && (!FU.q || p.name.includes(FU.q)) && (!FU.type || fuTypeOf(p) === FU.type)).map(p => {
+  let list = people.filter(p => (!FU.dept || p.deptId === FU.dept) && qm(p.name, FU.q) && (!FU.type || fuTypeOf(p) === FU.type)).map(p => {
     const mine = [];
     subs.forEach(s => ['theory', 'lab'].forEach(ty => { const st0 = staffOf(s, ty)[0]; if (p.ts.some(t => t.id === st0) && planOf(s, ty) > 0) mine.push({ s, ty, plan: planOf(s, ty) }); }));
     let rec = 0, plan = 0, ab = 0, st = 0, last = '';

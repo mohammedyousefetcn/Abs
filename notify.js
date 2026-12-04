@@ -1,11 +1,18 @@
 'use strict';
 /* ---------- 2.0: التبليغات والإشعارات ---------- */
-const NT_TONES = { bell: 'جرس', chime: 'نغمة ناعمة', beep: 'تنبيه قصير', alarm: 'تنبيه قوي', none: 'بلا صوت' };
+const NT_TONES = { custom: 'ملف صوتي من جهازي', bell: 'جرس', chime: 'نغمة ناعمة', beep: 'تنبيه قصير', alarm: 'تنبيه قوي', none: 'بلا صوت' };
 const ntPrefs = () => { try { return Object.assign({ on: true, system: true, sound: 'chime', vibrate: true, quietFrom: '', quietTo: '' }, JSON.parse(localStorage.getItem('abs_ntpref') || '{}')); } catch (e) { return { on: true, system: true, sound: 'chime', vibrate: true, quietFrom: '', quietTo: '' }; } };
 const ntSave = p => { try { localStorage.setItem('abs_ntpref', JSON.stringify(p)); } catch (e) { } };
 let _ac = null;
+let _au = null;
 function playTone(kind) {
   if (!kind || kind === 'none') return;
+  if (kind === 'custom') {
+    let d = ''; try { d = localStorage.getItem('abs_ntsound') || ''; } catch (e) { }
+    if (!d) return playTone('chime');
+    try { if (_au) _au.pause(); _au = new Audio(d); _au.volume = 1; const pr = _au.play(); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { }
+    return;
+  }
   try {
     _ac = _ac || new (window.AudioContext || window.webkitAudioContext)(); const ac = _ac; if (ac.state === 'suspended') ac.resume();
     const seq = { bell: [[880, .0, .5], [1320, .12, .6]], chime: [[660, 0, .25], [880, .2, .25], [1100, .4, .4]], beep: [[1000, 0, .15]], alarm: [[900, 0, .2], [600, .25, .2], [900, .5, .2], [600, .75, .2]] }[kind] || [];
@@ -56,12 +63,22 @@ function noticesScreen(el) {
     <label class="f chk"><input type="checkbox" name="system"${p.system ? ' checked' : ''}> إشعارات النظام (خارج التطبيق) ما دام التطبيق مفتوحاً</label>
     <label class="f chk"><input type="checkbox" name="vibrate"${p.vibrate ? ' checked' : ''}> اهتزاز</label>
     <div class="row"><label class="f grow">الصوت<select name="sound">${Object.entries(NT_TONES).map(([k, v]) => `<option value="${k}"${p.sound === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label><button type="button" class="btn ghost" id="ntTest">تجربة</button></div>
+    <div class="row"><label class="f grow">نغمة مخصّصة من ملف (mp3 / wav / ogg، حتى 1.5 ميغابايت)<input type="file" id="ntFile" accept="audio/*"></label><button type="button" class="btn ghost" id="ntFileDel">حذف النغمة المخصّصة</button></div>
+    <p class="muted" id="ntFileSt">${(() => { try { return localStorage.getItem('abs_ntsound') ? 'تم اختيار ملف صوتي ✔ (اختر «ملف صوتي من جهازي» من قائمة الصوت ثم احفظ)' : 'لا يوجد ملف مخصّص بعد'; } catch (e) { return ''; } })()}</p>
     <div class="row"><label class="f grow">ساعات الهدوء من<input type="time" name="quietFrom" value="${esc(p.quietFrom)}"></label><label class="f grow">إلى<input type="time" name="quietTo" value="${esc(p.quietTo)}"></label></div>
     <p class="muted" id="ntPerm">${'Notification' in window ? (Notification.permission === 'granted' ? 'إذن إشعارات النظام: ممنوح ✔' : Notification.permission === 'denied' ? 'إذن الإشعارات محظور من المتصفح. فعّله من إعدادات الموقع.' : 'اضغط حفظ لطلب إذن الإشعارات.') : 'المتصفح لا يدعم إشعارات النظام.'}</p>
     <p class="muted">التطبيق يتحقق من الجديد كل 30 ثانية ويبقى يعمل في الخلفية ما لم تغلقه تماماً. الإشعار بعد الإغلاق الكامل يتطلب خدمة دفع (Web Push) وهي متاحة عند التشغيل على الخادم المستقل فقط.</p>
     <button class="btn" type="submit">حفظ</button></form></div>`;
   const r2 = ntSet('read'); const ids = list.filter(n => n.createdBy !== me().id && !r2.has(n.id)).map(n => n.id);
   if (ids.length) { ids.forEach(i => r2.add(i)); ntStore('read', r2); if (navigator.onLine) api('noticeRead', { ids }).catch(() => { }); setTimeout(ntBadge, 50); }
+  $('#ntFile').onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    if (f.size > 1.5 * 1024 * 1024) { e.target.value = ''; return toast('الملف كبير. اختر ملفاً أقصر من 1.5 ميغابايت', true); }
+    const r = new FileReader();
+    r.onload = () => { try { localStorage.setItem('abs_ntsound', r.result); $('#ntF [name=sound]').value = 'custom'; $('#ntFileSt').textContent = 'تم اختيار: ' + f.name + ' ✔ (اضغط حفظ)'; playTone('custom'); } catch (x) { toast('تعذّر حفظ الملف على هذا الجهاز (المساحة ممتلئة)', true); } };
+    r.readAsDataURL(f);
+  };
+  $('#ntFileDel').onclick = () => { try { localStorage.removeItem('abs_ntsound'); } catch (x) { } if ($('#ntF [name=sound]').value === 'custom') $('#ntF [name=sound]').value = 'chime'; $('#ntFileSt').textContent = 'حُذفت النغمة المخصّصة'; };
   $('#ntTest').onclick = () => playTone($('#ntF [name=sound]').value);
   $('#ntF').onsubmit = async e => {
     e.preventDefault(); const f = e.target, g = n => f.querySelector('[name=' + n + ']');

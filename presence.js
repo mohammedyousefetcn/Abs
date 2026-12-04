@@ -11,9 +11,10 @@ async function staffSecretGet() {
 }
 async function staffIdScreen(el) {
   clearInterval(STF.tick); const u = me(), t = get('teachers', myTid());
-  el.innerHTML = `<div class="card" style="max-width:420px;margin:auto;text-align:center"><h2>هويتي الرقمية</h2><div style="font-weight:700;font-size:1.15rem">${esc(u.name)}</div><div class="muted">${esc(ROLE[u.role] || '')}${t ? ' · ' + esc(deptName(t.deptId)) : ''}</div>
+  el.innerHTML = `<div class="card" style="max-width:420px;margin:auto;text-align:center"><h2>هويتي الرقمية</h2><div class="row" style="justify-content:center;align-items:center;gap:12px"><div id="stfPh" title="انقر لرفع صورتك الشخصية" style="width:84px;height:112px;border:2px solid var(--p);border-radius:10px;overflow:hidden;cursor:pointer;display:flex;align-items:center;justify-content:center;text-align:center;font-size:.75rem;color:#64748b;background:#f1f5f9">${stfPhotoHtml(u)}</div><div><div style="font-weight:700;font-size:1.15rem">${esc(u.name)}</div><div class="muted">${esc(ROLE[u.role] || '')}${t ? ' · ' + esc(deptName(t.deptId)) : ''}</div></div></div>
    <div id="tQr" style="width:min(70vw,260px);margin:8px auto"></div><div style="background:#e2e8f0;border-radius:99px;height:6px;overflow:hidden"><div id="tBar" style="height:6px;background:#1e3a8a;width:100%"></div></div>
    <p class="muted" style="margin-top:6px">أظهر هذا الرمز لمن يمسحه (رئيس القسم أو المعاون أو شاشة الحضور) لتسجيل حضورك/انصرافك بالوقت والتاريخ. يتجدد تلقائياً. يعمل دون اتصال بعد أول فتح.</p><p class="muted" id="tErr"></p></div>`;
+  $('#stfPh').onclick = () => pickFile(async f => { try { const data = await shrinkPhoto(f); await saveRec('photos', { id: 'u_' + u.id, deptId: u.deptId || '', data, by: 'self', deleted: false }); $('#stfPh').innerHTML = stfPhotoHtml(u); toast('تم حفظ صورتك'); } catch (err) { toast(err.message, true); } });
   let sec; try { sec = await staffSecretGet(); } catch (e) { $('#tErr').textContent = e.message; return; }
   STF.win = null;
   const draw = async () => {
@@ -53,7 +54,7 @@ async function presenceLogScreen(el) {
   if (staffOnly) { PL.kind = 'staff'; PL.id = me().id; }
   const students = live('students').filter(s => isAdmin() || seesAll() || myDepts().includes(s.deptId));
   const users = live('users').filter(u => u.role !== 'admin' && u.role !== 'kiosk');
-  const q = PL.q.trim(), cand = PL.kind === 'student' ? students.filter(s => q && (String(s.name).includes(q) || String(s.studentNo || '').includes(q))).slice(0, 30) : users.filter(u => !q || String(u.name).includes(q)).sort(byName).slice(0, 60);
+  const q = PL.q.trim(), cand = PL.kind === 'student' ? students.filter(s => q && qm(s.name + ' ' + (s.studentNo || ''), q)).slice(0, 30) : users.filter(u => qm(u.name, q)).sort(byName).slice(0, 60);
   el.innerHTML = `<div class="card"><h2>سجل التواجد</h2><div class="filters">
    ${staffOnly ? '' : `<select id="plK"><option value="student"${PL.kind === 'student' ? ' selected' : ''}>طالب</option><option value="staff"${PL.kind === 'staff' ? ' selected' : ''}>كادر</option></select>
    <input id="plQ" placeholder="${PL.kind === 'student' ? 'ابحث بالاسم أو الرقم الجامعي' : 'ابحث بالاسم'}" value="${esc(PL.q)}"><select id="plP"><option value="">— اختر —</option>${cand.map(c => `<option value="${c.id}"${c.id === PL.id ? ' selected' : ''}>${esc(c.name)}${c.studentNo ? ' (' + esc(c.studentNo) + ')' : ''}</option>`).join('')}</select>`}
@@ -80,3 +81,6 @@ document.addEventListener('click', e => {
   const tb = document.querySelector('#view .tblwrap table, main .tblwrap table, .tblwrap table'); if (!tb) return;
   showModal((k.querySelector('span') || {}).textContent || 'التفاصيل', `<div class="tblwrap">${tb.outerHTML}</div><div class="row"><button class="btn ghost" data-close>إغلاق</button></div>`, true);
 });
+
+const staffPhotoOf = u => ((get('photos', 'u_' + u.id) || {}).data) || '';
+const stfPhotoHtml = u => staffPhotoOf(u) ? `<img src="${esc(staffPhotoOf(u))}" alt="" style="width:100%;height:100%;object-fit:cover">` : '📷<br>انقر لرفع<br>صورتك';
