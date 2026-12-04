@@ -208,3 +208,6 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('mess
 /* مطابقة بحث موحّدة: تتجاهل التشكيل والهمزات والياء/الألف المقصورة والتاء المربوطة، وكل كلمة مكتوبة شرط */
 function qNorm(s) { return String(s == null ? '' : s).toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)); }
 function qm(text, q) { q = qNorm(q).trim(); if (!q) return true; const t = qNorm(text); return q.split(/\s+/).every(w => t.includes(w)); }
+
+/** يُنفَّذ بعد توليد/تعديل الرموز: مزامنة فورية ثم إعادة رسم كل الشاشات ليظهر التغيير في كل مكان مباشرة */
+async function refreshAll() { try { await syncNow(); } catch (e) { } try { if (typeof render === 'function' && state.user) { const m = document.getElementById('main'); if (m && !document.getElementById('sapOut')) render(); } } catch (e) { } }

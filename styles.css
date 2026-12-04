@@ -145,3 +145,7 @@ th[data-sort-armed]{user-select:none}
 .lseg{display:flex;gap:0;margin:6px 0 12px;border:2px solid var(--p);border-radius:12px;overflow:hidden}
 .lseg a{flex:1;padding:10px 6px;text-align:center;font-weight:700;text-decoration:none;color:var(--p);background:#fff;font-size:.95rem}
 .lseg a.on{background:var(--p);color:#fff}
+.layhud{position:fixed;bottom:0;left:0;right:0;z-index:9000;background:#fef3c7;border-top:2px solid #f59e0b;padding:8px 12px;font-size:.9rem;text-align:center}
+body.layedit .side [data-nav], body.layedit #main > *, body.layedit .kpis > *, body.layedit .mygrid > *{outline:2px dashed #f59e0b;outline-offset:-2px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+body.layedit #main input, body.layedit #main button, body.layedit #main select{pointer-events:none}
+.laydrag{opacity:.55;outline-color:#16a34a!important;cursor:grabbing}

@@ -18,7 +18,8 @@ function code128Svg(text, h) {
 
 const CARD_DEF = { color: '', text: '#0f172a', style: 'band', showLogo: true, showUniv: true, showCollege: true, showDept: true, showStage: true, showSection: true, showNo: true, showPhoto: true, showBarcode: true, codeSource: 'card', year: '', title: 'هوية طالب', backTitle: 'تعليمات', backText: 'هذه البطاقة شخصية ولا يجوز استعمالها من قبل الغير.\nعند فقدانها يُرجى مراجعة شعبة شؤون الطلبة.', footer: '', radius: 3, font: '', parts: {} };
 const cardDesign = () => Object.assign({}, CARD_DEF, get('settings', 'card') || {});
-const printCode = (st, d) => String(d.codeSource === 'student' ? (st.studentNo || st.cardNo || '') : (st.cardNo || st.studentNo || '')).trim();
+/* الرمز المطبوع (الباركود) = الرقم الجامعي دائماً. أما رقم RFID فيُقرأ من البطاقة نفسها ويبقى في حقل رقم البطاقة */
+const printCode = (st, d) => String(st.studentNo || st.cardNo || '').trim();
 
 const CARD_FONTS = [['', 'الافتراضي (Tahoma)'], ['Tahoma', 'Tahoma'], ['Arial', 'Arial'], ['Segoe UI', 'Segoe UI'], ['Traditional Arabic', 'Traditional Arabic'], ['Simplified Arabic', 'Simplified Arabic'], ['Times New Roman', 'Times New Roman'], ['Verdana', 'Verdana'], ['Georgia', 'Georgia'], ['Calibri', 'Calibri'], ['Courier New', 'Courier New'], ['serif', 'خط مزخرف (serif)'], ['monospace', 'ثابت العرض']];
 const CARD_PARTS = { card: 'البطاقة كاملة', head: 'الترويسة', univ: 'اسم الجامعة', college: 'اسم الكلية', title: 'عنوان البطاقة', name: 'اسم الطالب', info: 'بيانات الطالب', photo: 'إطار الصورة', bar: 'الباركود', backT: 'عنوان الظهر', backB: 'نص الظهر', backF: 'تذييل الظهر' };
@@ -78,6 +79,24 @@ function cardsBody(list, d, sides) {
   return `<style>@page{size:A4;margin:8mm}${CARD_CSS}</style>${pages.join('')}`;
 }
 
+/** طابعات البطاقات (Evolis/Zebra/HID/Fargo…): كل وجه صفحة مستقلة بقياس CR80 */
+function cardsBodyCR80(list, d, sides) {
+  const pages = [];
+  list.forEach(st => { pages.push(cardFace(st, d, 'front')); if (sides === 'both') pages.push(cardFace(st, d, 'back')); });
+  return `<style>@page{size:85.6mm 54mm;margin:0}${CARD_CSS}.pgc{width:85.6mm;height:54mm;page-break-after:always;break-after:page;overflow:hidden}.pgc .kcd{border-radius:0}</style>${pages.map(p => `<div class="pgc">${p}</div>`).join('')}`;
+}
+/** كتابة الرقم الجامعي على بطاقة NFC (Web NFC: Chrome على أندرويد) ثم قراءة سيريال الشريحة وربطه برقم البطاقة */
+async function nfcEncode(st, d) {
+  if (!('NDEFReader' in window)) return toast('كتابة NFC تتطلب Chrome على هاتف أندرويد يدعم NFC', true);
+  const code = printCode(st, d); if (!code) return toast('لا يوجد رقم جامعي لهذا الطالب', true);
+  try {
+    toast('قرّب بطاقة NFC فارغة من ظهر الهاتف…');
+    const w = new NDEFReader(); await w.write({ records: [{ recordType: 'text', data: code }] });
+    toast('تمت الكتابة. قرّب البطاقة مرة أخرى لربط رقم شريحتها…');
+    const r = new NDEFReader(); await r.scan();
+    await new Promise((res, rej) => { const to = setTimeout(() => rej(new Error('انتهت المهلة')), 20000); r.onreading = ev => { clearTimeout(to); const sn = String(ev.serialNumber || '').replace(/:/g, '').toUpperCase(); (async () => { if (sn) await saveRecs('students', [Object.assign({}, st, { cardNo: sn })]); toast('تم ربط البطاقة بـ ' + st.name); res(); })(); }; });
+  } catch (e) { toast('تعذّرت الكتابة: ' + (e && e.message || e), true); }
+}
 let cv = { dept: '', stage: '', section: '', q: '', off: new Set(), sides: 'both', limit: 100 };
 function cardStudents() {
   const u = me();
@@ -97,7 +116,7 @@ function idcardsScreen(el) {
    <div class="row">${inp('title', 'عنوان البطاقة')}${inp('year', 'العام الدراسي (مثال 2026-2027)')}${inp('footer', 'نص أسفل الظهر (اتركه فارغاً لاسم الجامعة والكلية)')}</div>
    <div class="row"><label class="f">الخط العام للبطاقة<select data-d="font"${dis}>${CARD_FONTS.map(f => `<option value="${esc(f[0])}"${(d.font || '') === f[0] ? ' selected' : ''}>${f[1]}</option>`).join('')}</select></label></div>
    <div class="row"><label class="f">لون البطاقة (فارغ = لون الثيم)<input data-d="color" type="color" value="${d.color || brand().color}"${dis}></label><label class="f">شكل الترويسة<select data-d="style"${dis}><option value="band"${d.style === 'band' ? ' selected' : ''}>شريط ملوّن</option><option value="plain"${d.style === 'plain' ? ' selected' : ''}>بسيط</option></select></label><label class="f">استدارة الزوايا (مم)<input data-d="radius" type="number" min="0" max="8" step="0.5" value="${esc(d.radius)}"${dis}></label>
-    <label class="f">الرمز المطبوع (الباركود)<select data-d="codeSource"${dis}><option value="card"${d.codeSource === 'card' ? ' selected' : ''}>رقم البطاقة (وإن لم يوجد فالرقم الجامعي)</option><option value="student"${d.codeSource === 'student' ? ' selected' : ''}>الرقم الجامعي</option></select></label></div>
+    <p class="muted grow">الرمز المطبوع (الباركود) = <b>الرقم الجامعي</b> دائماً. أما رمز RFID فيُقرأ من البطاقة نفسها (حقل «رقم البطاقة») عند المسح.</p></div>
    <div>${chk('showLogo', 'الشعار')}${chk('showUniv', 'الجامعة')}${chk('showCollege', 'الكلية')}${chk('showDept', 'القسم')}${chk('showStage', 'المرحلة')}${chk('showSection', 'الشعبة')}${chk('showNo', 'الرقم الجامعي')}${chk('showPhoto', 'مكان الصورة')}${chk('showBarcode', 'الباركود')}</div>
    <div class="row">${inp('backTitle', 'عنوان الظهر')}<label class="f grow">نص الظهر<textarea data-d="backText" rows="3"${dis}>${esc(d.backText)}</textarea></label></div>
    ${admin ? '<div class="row end"><button class="btn ghost" id="cdDef">استرجاع الافتراضي</button><button class="btn" id="cdSave">حفظ التصميم للجميع</button></div>' : ''}</div>
@@ -109,6 +128,7 @@ function idcardsScreen(el) {
     <select id="cvSd"><option value="both"${cv.sides === 'both' ? ' selected' : ''}>وجهان (صفحة أمامية وأخرى خلفية)</option><option value="front"${cv.sides === 'front' ? ' selected' : ''}>الوجه الأمامي فقط</option></select></div>
    <p class="muted">المحدّد للطباعة: <b>${chosen.length}</b> من ${list.length} — الطباعة على A4 (10 بطاقات للصفحة بمقاس 85.6×54 مم). عند الطباعة على الوجهين اختر «قلب على الحافة الطويلة». من نافذة الطباعة اختر «حفظ بصيغة PDF» لتصدير ملف.</p>
    <div class="row"><button class="btn ghost sm" id="cvAll">تحديد الكل</button><button class="btn ghost sm" id="cvNone">إلغاء التحديد</button><span class="grow"></span>
+    <button class="btn ghost" id="cvCr80"${chosen.length ? '' : ' disabled'} title="لطابعات البطاقات: كل وجه صفحة 85.6×54 مم">🪪 طباعة على طابعة بطاقات</button><button class="btn ghost" id="cvEnc"${chosen.length ? '' : ' disabled'} title="ملف لبرنامج ترميز شريحة RFID الخاص بالطابعة">📤 ملف ترميز RFID</button><button class="btn ghost" id="cvNfc"${chosen.length ? '' : ' disabled'}>📲 كتابة على بطاقة NFC</button>
     <button class="btn" id="cvPrint"${chosen.length ? '' : ' disabled'}>🖨 طباعة / PDF</button><button class="btn ghost" id="cvHtml"${chosen.length ? '' : ' disabled'}>تنزيل ملف قابل للطباعة (HTML)</button>${can('exportData') ? '<button class="btn ghost" id="cvCsv">تصدير القائمة CSV</button>' : ''}</div>
    <div class="tblwrap"><table><thead><tr><th></th><th>الاسم</th><th>المرحلة</th><th>الشعبة</th><th>الرقم الجامعي</th><th>رقم البطاقة</th><th>الرمز المطبوع</th></tr></thead><tbody>
    ${list.slice(0, cv.limit).map(s => `<tr><td><input type="checkbox" data-s="${s.id}"${cv.off.has(s.id) ? '' : ' checked'}></td><td>${esc(s.name)}</td><td>${STAGE[s.stage] || ''}</td><td>${esc(s.section || '')}</td><td>${esc(s.studentNo || '')}</td><td>${esc(s.cardNo || '')}</td><td dir="ltr">${esc(printCode(s, d)) || '<span class="muted">— لا رمز</span>'}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">لا يوجد طلبة</td></tr>'}</tbody></table></div>
@@ -149,6 +169,9 @@ function idcardsScreen(el) {
   el.querySelectorAll('[data-s]').forEach(c => c.onchange = () => { c.checked ? cv.off.delete(c.dataset.s) : cv.off.add(c.dataset.s); rerender(); });
   const noCode = chosen.filter(s => !printCode(s, curD())).length;
   const warn = () => !noCode || confirm(noCode + ' طالب بلا رقم بطاقة ولا رقم جامعي (سيُطبع بلا باركود). متابعة؟');
+  $('#cvCr80').onclick = () => { if (warn()) printHtml('هويات الطلبة (طابعة بطاقات)', cardsBodyCR80(chosen, curD(), cv.sides), '@page{size:85.6mm 54mm;margin:0}'); };
+  $('#cvEnc').onclick = () => downloadCsv('ترميز-RFID-' + today() + '.csv', [['الرقم الجامعي (يُكتب على الشريحة)', 'الاسم', 'رقم الشريحة الحالي', 'المرحلة', 'الشعبة']].concat(chosen.map(s => [printCode(s, curD()), s.name, s.cardNo || '', STAGE[s.stage] || '', s.section || ''])));
+  $('#cvNfc').onclick = () => showModal('كتابة على بطاقة NFC', `<p class="muted">اختر الطالب ثم قرّب بطاقة NFC من ظهر الهاتف (Chrome على أندرويد). يُكتب الرقم الجامعي ثم تُربط الشريحة بالطالب.</p><div class="tblwrap"><table><tbody>${chosen.slice(0, 200).map(s => `<tr><td>${esc(s.name)}</td><td>${esc(s.studentNo || '')}</td><td>${s.cardNo ? '📇' : ''}</td><td><button class="btn sm" data-enc="${s.id}">كتابة</button></td></tr>`).join('')}</tbody></table></div><div class="row end"><button class="btn ghost" data-close>إغلاق</button></div>`, true), document.querySelectorAll('#modalRoot [data-enc]').forEach(b => b.onclick = () => nfcEncode(get('students', b.dataset.enc), curD()));
   $('#cvPrint').onclick = () => { if (warn()) printHtml('هويات الطلبة', cardsBody(chosen, curD(), cv.sides)); };
   $('#cvHtml').onclick = () => {
     if (!warn()) return;

@@ -128,7 +128,7 @@ function studentAppScreen(el) {
     try {
       if (!navigator.onLine) throw new Error('يلزم اتصال بالإنترنت');
       const out = []; for (let i = 0; i < ids.length; i += 300) { const r = await api('studentCodes', { ids: ids.slice(i, i + 300), regenerate: !!regen }); if (!r.ok) throw new Error(r.error || 'فشل'); out.push(...r.list); }
-      SAPP.list = out; showCodes(el);
+      SAPP.list = out; showCodes(el); toast('تم توليد الرموز ورفعها'); if (typeof refreshAll === 'function') refreshAll();
     } catch (e) { toast(e.message, true); }
   };
   $('#sapGen').onclick = () => gen(false); $('#sapRe').onclick = () => gen(true);

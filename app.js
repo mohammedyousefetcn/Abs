@@ -5,14 +5,14 @@ const KIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'ف�
 const SKIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'فني', head: 'رئيس قسم', rapporteur: 'مقرر قسم', affairs: 'مسؤول شؤون الطلبة', dean: 'عميد الكلية', branchhead: 'رئيس فرع', asst_sci: 'معاون العميد للشؤون العلمية', asst_adm: 'معاون العميد للشؤون الإدارية', asst_stu: 'معاون العميد لشؤون الطلبة', kiosk: 'شاشة قاعة (QR)', admin: 'مدير النظام' };
 const STAGE = { 1: 'الأولى', 2: 'الثانية', 3: 'الثالثة', 4: 'الرابعة' };
 const STATUS = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'حضر الساعة الأولى فقط', plast: 'حضر الساعة الأخيرة فقط' };
-const APP_BUILD = '2.3';
+const APP_BUILD = '2.4';
 const BSHORT = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'أول ساعة', plast: 'آخر ساعة' };
 const BADGE = { absent: 'bad', excused: 'exc', pfirst: 'part', plast: 'part' };
 const isPartial = st => st === 'pfirst' || st === 'plast';
 const CFG = window.APP_CONFIG || {};
-const ACTIONS = [['manageNotices', 'إصدار التبليغات للطلبة والكادر'], ['manageExams', 'اللجان الامتحانية والببل شيت'], ['manageGrades', 'إدخال الدرجات'], ['scanStaff', 'مسح هويات الكوادر وتسجيل حضورهم'], ['manageStudents', 'إدارة الطلبة (إضافة / تعديل / حذف)'], ['manageTeachers', 'إدارة التدريسيين ومسؤولي المختبرات'], ['manageSubjects', 'إدارة المواد وتخصيصها'],
+const ACTIONS = [['manageNotices', 'إصدار التبليغات للطلبة والكادر'], ['manageExams', 'اللجان الامتحانية والببل شيت'], ['manageGrades', 'إدخال الدرجات'], ['scanStaff', 'مسح هويات الكوادر وتسجيل حضورهم'], ['editLayout', 'تحرير ترتيب الواجهة (سحب وإفلات)'], ['manageStudents', 'إدارة الطلبة (إضافة / تعديل / حذف)'], ['manageTeachers', 'إدارة التدريسيين ومسؤولي المختبرات'], ['manageSubjects', 'إدارة المواد وتخصيصها'],
   ['recordAttendance', 'تسجيل الغياب'], ['editAttendance', 'تعديل حضور محاضرة مسجّلة سابقاً'], ['deleteAttendance', 'حذف محاضرة مسجّلة'], ['viewAudit', 'عرض سجل التعديلات'], ['manageLeaves', 'إدخال الإجازات (لطالب أو مرحلة أو قسم لفترة من تاريخ إلى تاريخ)'], ['manageBranches', 'إدارة فروع القسم (إضافة / تعديل / حذف)'], ['viewReports', 'عرض التقارير ولوحة المتابعة'], ['exportData', 'تصدير البيانات'], ['importData', 'استيراد البيانات'], ['printCards', 'تصميم وطباعة هويات الطلبة'], ['forceLogout', 'إنهاء جلسات المستخدمين (إجبارهم على تسجيل الدخول من جديد)'], ['viewPresence', 'عرض المتصلين وحالة دخول المستخدمين'], ['followTeachers', 'صفحة متابعة التدريسيين'], ['manageSchedule', 'إدارة الجدول الأسبوعي والقاعات'], ['approveRequests', 'الموافقة على طلبات الإجازة والتعويض'], ['manageTickets', 'متابعة بلاغات الأعطال والصيانة'], ['viewCheckins', 'عرض حضور الكوادر والمحاضرات الفائتة'], ['manageCheckin', 'إعداد حضور الكوادر (تفعيل / إلغاء / الشروط)'], ['showGate', 'عرض شاشة الرمز المتغيّر للحضور'], ['manageStudentApp', 'إعداد تطبيق الطالب ورموز التفعيل']];
-const ALL_ON = Object.fromEntries(ACTIONS.map(a => [a[0], !['forceLogout','viewPresence','followTeachers','manageCheckin','showGate','manageStudentApp','scanStaff'].includes(a[0])]));
+const ALL_ON = Object.fromEntries(ACTIONS.map(a => [a[0], !['forceLogout','viewPresence','followTeachers','manageCheckin','showGate','manageStudentApp','scanStaff','editLayout'].includes(a[0])]));
 const DEFAULT_PERMS = {
   head: Object.assign({}, ALL_ON, { scanStaff: true }),
   rapporteur: Object.assign({}, ALL_ON, { manageNotices: false, manageExams: false, manageGrades: false, viewAudit: false, approveRequests: false, viewCheckins: false }),
@@ -193,6 +193,7 @@ function render() {
   $('#title').textContent = titles[route] || '';
   const fn = SCREENS[route] || SCREENS.home;
   fn($('#main'));
+  if (typeof layoutApply === 'function') layoutApply();
   window.scrollTo(0, 0);
 }
 
