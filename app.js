@@ -5,7 +5,7 @@ const KIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'ف�
 const SKIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'فني', head: 'رئيس قسم', rapporteur: 'مقرر قسم', affairs: 'مسؤول شؤون الطلبة', dean: 'عميد الكلية', branchhead: 'رئيس فرع', asst_sci: 'معاون العميد للشؤون العلمية', asst_adm: 'معاون العميد للشؤون الإدارية', asst_stu: 'معاون العميد لشؤون الطلبة', kiosk: 'شاشة قاعة (QR)', admin: 'مدير النظام' };
 const STAGE = { 1: 'الأولى', 2: 'الثانية', 3: 'الثالثة', 4: 'الرابعة' };
 const STATUS = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'حضر الساعة الأولى فقط', plast: 'حضر الساعة الأخيرة فقط' };
-const APP_BUILD = '2.4';
+const APP_BUILD = '2.5';
 const BSHORT = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'أول ساعة', plast: 'آخر ساعة' };
 const BADGE = { absent: 'bad', excused: 'exc', pfirst: 'part', plast: 'part' };
 const isPartial = st => st === 'pfirst' || st === 'plast';
@@ -163,7 +163,9 @@ function navItems() {
   return n;
 }
 const waLink = () => { const ph = brand().authorPhone; return ph ? `<a href="https://wa.me/${'964' + String(ph).replace(/^0/, '')}" target="_blank" rel="noopener" dir="ltr">${esc(ph)} (واتساب)</a>` : ''; };
-const footer = () => `<div class="foot">${esc(brand().university || '')} — ${esc(brand().college || '')}<br>تصميم وتطوير: ${esc(brand().author)} · <span dir="ltr">${esc(brand().authorEmail)}</span> · ${waLink()} · الإصدار ${esc(APP_BUILD)}${CFG.VERSION !== APP_BUILD ? ' ⚠' : ''}</div>`;
+const personLine = p => `<b>${esc(p.name || '')}</b>${p.role ? ' (' + esc(p.role) + ')' : ''}${p.email ? ' · <span dir="ltr">' + esc(p.email) + '</span>' : ''}${p.phone ? ' · <span dir="ltr">' + esc(p.phone) + '</span>' : ''}`;
+const aboutPeopleLine = () => { const l = (brand().people || []).filter(p => p && p.name); return l.length ? '<br>' + l.map(personLine).join(' — ') : ''; };
+const footer = () => `<div class="foot">${esc(brand().university || '')} — ${esc(brand().college || '')}<br>تصميم وتطوير: ${esc(brand().author)} · <span dir="ltr">${esc(brand().authorEmail)}</span> · ${waLink()} ${aboutPeopleLine()} · الإصدار ${esc(APP_BUILD)}${CFG.VERSION !== APP_BUILD ? ' ⚠' : ''}</div>`;
 const logoImg = () => `<img src="${esc(brand().logo || 'logo.png')}" class="logo" alt="" onerror="this.remove()">`;
 function renderShell() {
   $('#app').innerHTML = `<div class="shell">
@@ -1021,7 +1023,7 @@ const THEMES = [['#0f766e', 'أخضر مزرق'], ['#1d4ed8', 'أزرق'], ['#7c
 function brand() {
   let c = null; try { c = JSON.parse(localStorage.getItem('abs-brand') || 'null'); } catch (e) {}
   const b = get('settings', 'brand') || c || {};
-  return { appName: b.appName || 'تسجيل حضور الطلبة', university: b.university != null && b.university !== '' ? b.university : (CFG.UNIVERSITY || ''), college: b.college != null && b.college !== '' ? b.college : (CFG.COLLEGE || ''), logo: b.logo || '', color: b.color || '#0f766e', aboutText: b.aboutText || 'نظام متابعة غيابات الطلبة (يعمل بدون إنترنت)', author: b.author || CFG.AUTHOR || '', authorEmail: b.authorEmail || CFG.AUTHOR_EMAIL || '', authorPhone: b.authorPhone || CFG.AUTHOR_PHONE || '' };
+  return { appName: b.appName || 'تسجيل حضور الطلبة', university: b.university != null && b.university !== '' ? b.university : (CFG.UNIVERSITY || ''), college: b.college != null && b.college !== '' ? b.college : (CFG.COLLEGE || ''), logo: b.logo || '', color: b.color || '#0f766e', aboutText: b.aboutText || 'نظام متابعة غيابات الطلبة (يعمل بدون إنترنت)', author: b.author || CFG.AUTHOR || '', authorEmail: b.authorEmail || CFG.AUTHOR_EMAIL || '', authorPhone: b.authorPhone || CFG.AUTHOR_PHONE || '', people: Array.isArray(b.people) ? b.people : [] };
 }
 function shade(hex, k) { const n = parseInt(hex.slice(1), 16); const f = v => Math.max(0, Math.min(255, Math.round(v * k))); return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(f).map(v => v.toString(16).padStart(2, '0')).join(''); }
 function applyBrand() {
@@ -1102,9 +1104,24 @@ function settingsScreen(el) {
   ${isAdmin() ? brandCard() : ''}
   ${can('forceLogout') ? '<div class="card"><h2>إنهاء جلسات المستخدمين</h2><p class="muted">يختار المسؤول من يُطلب منهم تسجيل الدخول من جديد (على كل أجهزتهم). بياناتهم غير المرفوعة تبقى محفوظة وتُرفع بعد دخولهم. يتطلب اتصالاً بالإنترنت.</p><button class="btn" id="sForce">اختيار المستخدمين…</button></div>' : ''}
   ${isAdmin() ? '<div class="card"><h2>تصفير البرنامج</h2><p class="muted">يحذف كل البيانات ويعيد البرنامج فارغاً. يطلب كلمة مرور مدير النظام مرة أخرى.</p><button class="btn d" id="sReset" style="background:#dc2626">تصفير البرنامج كاملاً</button></div>' : ''}
-  <div class="card"><h2>حول التطبيق</h2><p>${esc(brand().university || '')} — ${esc(brand().college || '')}<br><span style="white-space:pre-wrap">${esc(brand().aboutText)}</span><br>تصميم وتطوير: <b>${esc(brand().author)}</b><br><span dir="ltr">${esc(brand().authorEmail)}</span><br>${waLink()}<br>الإصدار ${esc(APP_BUILD)}</p>${isAdmin() ? '<button class="btn ghost sm" id="abEdit">✏️ تعديل «حول التطبيق»</button>' : ''}${CFG.VERSION !== APP_BUILD ? '<p style="color:#dc2626;font-weight:bold">⚠ ملف config.js قديم أو ناقص (رقمه ' + esc(CFG.VERSION || '؟') + '). أعد رفع كل ملفات مجلد app إلى GitHub.</p>' : ''}</div>`;
+  <div class="card"><h2>حول التطبيق</h2><p>${esc(brand().university || '')} — ${esc(brand().college || '')}<br><span style="white-space:pre-wrap">${esc(brand().aboutText)}</span><br>تصميم وتطوير: <b>${esc(brand().author)}</b><br><span dir="ltr">${esc(brand().authorEmail)}</span><br>${waLink()}<br>الإصدار ${esc(APP_BUILD)}</p>${(brand().people || []).filter(p => p && p.name).map(p => `<div class="muted" style="margin:3px 0">👤 ${personLine(p)}</div>`).join('')}${isAdmin() ? '<button class="btn ghost sm" id="abEdit">✏️ تعديل «حول التطبيق»</button>' : ''}${CFG.VERSION !== APP_BUILD ? '<p style="color:#dc2626;font-weight:bold">⚠ ملف config.js قديم أو ناقص (رقمه ' + esc(CFG.VERSION || '؟') + '). أعد رفع كل ملفات مجلد app إلى GitHub.</p>' : ''}</div>`;
   if (isAdmin()) { bindBrand(); $('#sReset').onclick = resetAllModal; }
-  if ($('#abEdit')) $('#abEdit').onclick = () => { const b = brand(); openForm({ title: 'تعديل «حول التطبيق»', fields: [{ key: 'aboutText', label: 'وصف التطبيق', type: 'textarea' }, { key: 'author', label: 'تصميم وتطوير (الاسم)' }, { key: 'authorEmail', label: 'البريد الإلكتروني' }, { key: 'authorPhone', label: 'رقم الهاتف / واتساب' }], values: { aboutText: b.aboutText, author: b.author, authorEmail: b.authorEmail, authorPhone: b.authorPhone }, onSave: async v => { await saveRec('settings', Object.assign({ id: 'brand', deleted: false }, get('settings', 'brand'), v)); applyBrand(); toast('تم الحفظ'); render(); } }); };
+  if ($('#abEdit')) $('#abEdit').onclick = () => {
+    const b = brand(); let ppl = (b.people || []).map(p => Object.assign({}, p));
+    const draw = () => {
+      showModal('تعديل «حول التطبيق»', `<label class="f">وصف التطبيق<textarea id="abT" rows="3">${esc(b.aboutText)}</textarea></label>
+       <div class="row"><label class="f">تصميم وتطوير (الاسم)<input id="abA" value="${esc(b.author)}"></label><label class="f">البريد<input id="abE" value="${esc(b.authorEmail)}" dir="ltr"></label><label class="f">الهاتف / واتساب<input id="abP" value="${esc(b.authorPhone)}" dir="ltr"></label></div>
+       <h4 style="margin:10px 0 4px">أشخاص إضافيون (اختياري: الاسم فقط، أو مع الصفة والبريد والهاتف)</h4>
+       <div id="abL">${ppl.map((p, i) => `<div class="row" data-i="${i}"><input class="abn" placeholder="الاسم" value="${esc(p.name || '')}"><input class="abr" placeholder="الصفة (مثلاً: مشرف)" value="${esc(p.role || '')}"><input class="abm" dir="ltr" placeholder="البريد" value="${esc(p.email || '')}"><input class="abh" dir="ltr" placeholder="الهاتف" value="${esc(p.phone || '')}"><button type="button" class="btn ghost sm" data-del="${i}">✕</button></div>`).join('')}</div>
+       <div class="row"><button type="button" class="btn ghost sm" id="abAdd">+ إضافة شخص</button></div>
+       <div class="row end"><button type="button" class="btn ghost" data-close>إلغاء</button><button type="button" class="btn" id="abSave">حفظ</button></div>`, true);
+      const read = () => { b.aboutText = $('#abT').value; b.author = $('#abA').value; b.authorEmail = $('#abE').value; b.authorPhone = $('#abP').value; ppl = [...document.querySelectorAll('#abL [data-i]')].map(r => ({ name: r.querySelector('.abn').value.trim(), role: r.querySelector('.abr').value.trim(), email: r.querySelector('.abm').value.trim(), phone: r.querySelector('.abh').value.trim() })); };
+      $('#abAdd').onclick = () => { read(); if (ppl.length >= 12) return toast('الحد الأقصى 12 شخصاً', true); ppl.push({ name: '' }); draw(); };
+      document.querySelectorAll('[data-del]').forEach(x => x.onclick = () => { read(); ppl.splice(Number(x.dataset.del), 1); draw(); });
+      $('#abSave').onclick = async () => { read(); await saveRec('settings', Object.assign({ id: 'brand', deleted: false }, get('settings', 'brand'), { aboutText: b.aboutText, author: b.author, authorEmail: b.authorEmail, authorPhone: b.authorPhone, people: ppl.filter(p => p.name) })); closeModal(); applyBrand(); { const f = document.querySelector('.foot'); if (f) f.outerHTML = footer(); } toast('تم الحفظ'); render(); };
+    };
+    draw();
+  };
   if ($('#sForce')) $('#sForce').onclick = forceLogoutModal;
   $('#sNow').onclick = () => syncNow(true);
   $('#sFull').onclick = async () => { state.since = 0; await metaSet('since', 0); await syncNow(true); toast('تمت إعادة التنزيل'); };
