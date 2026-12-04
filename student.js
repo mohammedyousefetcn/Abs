@@ -51,15 +51,20 @@ async function studentHome() {
     if (navigator.onLine) {
       const r = await sapi('studentMe');
       if (r.code === 'auth' || (!r.ok && /الجلسة|تسجيل الدخول|الحساب غير متاح|أنهت/.test(r.error || ''))) { sSave(null); sCache(null); return studentLogin(r.error); }
-      if (r.ok) { SM.data = r; sCache(r); if (r.brand && r.brand.university) { try { await saveBrandHint(r.brand); } catch (e) { } } }
+      if (r.ok) { stuNotifyDiff(SM.data, r); SM.data = r; sCache(r); if (r.brand && r.brand.university) { try { await saveBrandHint(r.brand); } catch (e) { } } }
     }
   } catch (e) { }
   paintStudent();
+  if (!SM.poll) SM.poll = setInterval(async () => {
+    if (!sLoad() || !navigator.onLine) return;
+    try { const r = await sapi('studentMe'); if (r.ok) { stuNotifyDiff(SM.data, r); const had = SM.data; SM.data = r; sCache(r); if (['notices', 'grades'].includes(SM.tab) || (had && had.notices && had.notices.length !== r.notices.length)) paintStudent(); } } catch (e) { }
+  }, 30000);
 }
 async function saveBrandHint() { }
+const stuPos = () => new Promise(res => { const d = SM.data; if (!(d && d.attend && d.attend.geo) || !navigator.geolocation) return res({}); navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude }), () => res({}), { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }); });
 function paintStudent() {
   const ses = sLoad(); if (!ses) return;
-  const d = SM.data, st = (d && d.student) || ses.student, tabs = [['id', 'هويتي'], ['att', 'حضوري'], ['abs', 'غياباتي']];
+  const d = SM.data, st = (d && d.student) || ses.student, unr = ((d && d.notices) || []).filter(n => !n.read).length, tabs = [['id', 'هويتي'], ['att', 'حضوري'], ['abs', 'غياباتي'], ['log', 'سجلي'], ['notices', 'تبليغات' + (unr ? ' (' + unr + ')' : '')], ['grades', 'درجاتي']];
   studentShell(`<div class="row" style="margin-bottom:8px">${tabs.map(([k, l]) => `<button class="btn ${SM.tab === k ? '' : 'ghost'} grow" data-t="${k}">${l}</button>`).join('')}</div><div id="sBody"></div>
    <p style="text-align:center;margin:12px 0 0"><button class="btn ghost sm" id="sRef">تحديث</button> <button class="btn ghost sm" id="sOut">خروج</button></p>${footer()}`);
   document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { SM.tab = b.dataset.t; paintStudent(); });
@@ -67,7 +72,9 @@ function paintStudent() {
   $('#sOut').onclick = () => { if (confirm('تسجيل الخروج؟ ستحتاج لكلمة المرور للدخول مجدداً.')) { sSave(null); sCache(null); clearInterval(SM.tick); studentLogin(); } };
   const body = $('#sBody');
   if (SM.tab === 'id') {
+    const bd = (d && d.brand) || {}, lg = bd.logo || 'logo.png';
     body.innerHTML = `<div style="border:2px solid #1e3a8a;border-radius:14px;padding:14px;text-align:center;background:#fff">
+      <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:6px;border-bottom:1px solid #e2e8f0;padding-bottom:6px"><img src="${esc(lg)}" alt="" style="width:46px;height:46px;object-fit:contain" onerror="this.remove()"><div style="text-align:right;line-height:1.3"><b>${esc(bd.university || '')}</b><div class="muted">${esc(bd.college || '')}</div></div></div>
       <div style="font-weight:700;font-size:1.2rem">${esc(st.name)}</div><div class="muted">${esc((d && d.dept) || '')} · المرحلة ${esc(STAGE[st.stage] || st.stage)}${st.section ? ' · شعبة ' + esc(st.section) : ''}</div>
       <div dir="ltr" style="font-size:1.1rem;margin:4px 0">${esc(st.studentNo)}</div>
       ${d && d.photo ? `<img src="${esc(d.photo)}" alt="" style="width:96px;height:128px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;margin:4px auto;display:block">` : ''}${d && d.photoSelf && !d.photoLocked ? '<button class="btn ghost sm" id="sPh">📷 ' + (d.photo ? 'تغيير صورتي' : 'رفع صورتي') + '</button>' : (d && d.photoLocked ? '<div class="muted">الصورة معتمدة من الإدارة</div>' : '')}
@@ -85,13 +92,33 @@ function paintStudent() {
   } else if (SM.tab === 'att') {
     clearInterval(SM.tick);
     const on = d && d.attend ? d.attend.tabletQR : true;
-    body.innerHTML = `<div class="card" style="text-align:center"><p>${on ? 'امسح الرمز المعروض على شاشة القاعة لتسجيل حضورك في المحاضرة الحالية.' : 'تسجيل الحضور بمسح QR القاعة غير مفعّل حالياً. أظهر هويتك للتدريسي.'}</p>${on ? '<button class="btn" id="sScan" style="width:100%;font-size:1.1rem">📷 مسح QR القاعة</button>' : ''}<p class="muted" id="sRes"></p></div>
+    body.innerHTML = `<div class="card" style="text-align:center"><p>${on ? 'امسح الرمز المعروض على شاشة القاعة لتسجيل حضورك في المحاضرة الحالية.' : 'تسجيل الحضور بمسح QR القاعة غير مفعّل حالياً. أظهر هويتك للتدريسي.'}</p>${on ? '<button class="btn" id="sScan" style="width:100%;font-size:1.1rem">📷 مسح QR القاعة</button>' : ''}${d && d.attend && d.attend.code ? '<div class="row" style="margin-top:10px"><input id="sCode" class="grow" dir="ltr" inputmode="numeric" maxlength="6" placeholder="رمز المحاضرة (6 أرقام)" autocomplete="off"><button class="btn" id="sCodeGo">تسجيل</button></div>' : ''}<p class="muted" id="sRes"></p></div>
      ${d && d.today && d.today.length ? `<h3 style="margin:10px 0 4px">محاضرات اليوم</h3>${d.today.map(t => `<div class="card" style="padding:8px 12px;margin:4px 0"><b>${esc(t.name)}</b> <span class="muted" dir="ltr">${esc(t.start)}–${esc(t.end)}</span> · ${esc(t.room || '')}</div>`).join('')}` : ''}`;
+    if ($('#sCodeGo')) $('#sCodeGo').onclick = async () => {
+      const v = $('#sCode').value.trim(); if (!/^\d{6}$/.test(v)) return toast('أدخل 6 أرقام', true);
+      try { const r = await sapi('studentCheckin', Object.assign({ code: v, deviceId: devId() }, await stuPos())); if (!r.ok) return toast(r.error, true); $('#sRes').innerHTML = `<b style="color:#16a34a">✔ ${r.repeated ? 'سُجّل حضورك سابقاً' : 'تم تسجيل حضورك'}: ${esc(r.subject)}</b>`; $('#sCode').value = ''; } catch (e) { toast(e.message, true); }
+    };
     if ($('#sScan')) $('#sScan').onclick = () => openScanner({ title: 'مسح QR القاعة', hint: 'وجّه الكاميرا نحو الرمز على شاشة القاعة', onCode: async code => {
-      const r = await sapi('studentCheckin', { payload: code, deviceId: devId() });
+      const r = await sapi('studentCheckin', Object.assign({ payload: code, deviceId: devId() }, await stuPos()));
       if (!r.ok) { toast(r.error, true); if (/غير مسجَّل|الجلسة/.test(r.error || '')) return; return; }
       const m = $('#sRes'); closeModal(); if (m) m.innerHTML = `<b style="color:#16a34a">✔ ${r.repeated ? 'سُجّل حضورك سابقاً' : 'تم تسجيل حضورك'}: ${esc(r.subject)}</b>`; return 'stop';
     } });
+  } else if (SM.tab === 'notices') {
+    clearInterval(SM.tick); body.innerHTML = stuNoticesHtml(d);
+    const ids = ((d && d.notices) || []).filter(n => !n.read).map(n => n.id);
+    if (ids.length && navigator.onLine) sapi('noticeRead', { student: true, ids }).then(r => { if (r.ok && d) { d.notices.forEach(n => { n.read = true; }); sCache(d); } }).catch(() => { });
+  } else if (SM.tab === 'grades') {
+    clearInterval(SM.tick);
+    const ex = (d && d.exams) || [], gr = (d && d.grades) || [];
+    body.innerHTML = (ex.length ? '<h3 style="margin:6px 0">جدولي الامتحاني</h3>' + ex.map(x => `<div class="card" style="padding:8px 12px;margin:4px 0"><b>${esc(x.name)}</b><div class="muted">${esc(x.date)} · <span dir="ltr">${esc(x.start)}–${esc(x.end)}</span> · ${esc(x.hall)} · مقعد رقم <b>${esc(x.seat)}</b></div></div>`).join('') : '')
+      + '<h3 style="margin:10px 0 4px">درجاتي</h3>' + (gr.length ? gr.map(g => `<div class="card" style="padding:8px 12px;margin:4px 0"><div class="row"><b class="grow">${esc(g.subject)}</b><b style="color:${g.pass && g.total < g.pass ? '#dc2626' : '#16a34a'}">${+g.total.toFixed(2)}</b></div>
+        <div class="muted">${g.comps.map(c => esc(c.name) + ': ' + (c.val == null || c.val === '' ? '—' : esc(c.val)) + '/' + esc(c.max)).join(' · ')}</div>${g.note ? '<div>ملاحظة: ' + esc(g.note) + '</div>' : ''}
+        ${g.objection ? '<div class="muted">اعتراضك: ' + esc(g.objection) + '</div>' : (g.locked ? '' : `<button class="btn ghost sm" data-ob="${esc(g.subjectId)}">تقديم اعتراض / طلب مراجعة</button>`)}</div>`).join('') : '<div class="card empty">لم تُنشر درجات بعد</div>');
+    body.querySelectorAll('[data-ob]').forEach(b => b.onclick = async () => { const t = prompt('اكتب سبب الاعتراض (حتى 500 حرف):'); if (!t) return; const r = await sapi('studentObjection', { subjectId: b.dataset.ob, text: t }); if (!r.ok) return toast(r.error, true); toast('وصل اعتراضك للإدارة'); studentHome(); });
+  } else if (SM.tab === 'log') {
+    clearInterval(SM.tick);
+    const L = (d && d.log) || [];
+    body.innerHTML = L.length ? `<div class="card" style="padding:0"><div class="tblwrap"><table><thead><tr><th>التاريخ</th><th>الوقت</th><th>المادة</th><th>الطريقة</th></tr></thead><tbody>${L.map(e => `<tr><td>${esc(e.date)}</td><td dir="ltr">${esc(e.time || '')}</td><td>${esc(e.subject || '')}</td><td>${esc(({ roomqr: 'QR القاعة', code: 'رمز المحاضرة', idscan: 'مسح الهوية', lecturer: 'مسح التدريسي' })[e.method] || e.method || '')}${(e.flags || []).length ? ' ⚠' : ''}</td></tr>`).join('')}</tbody></table></div></div>` : '<div class="card empty">لا توجد سجلات حضور بعد</div>';
   } else {
     clearInterval(SM.tick);
     const rows = (d && d.stats) || [];

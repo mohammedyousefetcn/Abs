@@ -5,24 +5,24 @@ const KIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'ف�
 const SKIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'فني', head: 'رئيس قسم', rapporteur: 'مقرر قسم', affairs: 'مسؤول شؤون الطلبة', dean: 'عميد الكلية', branchhead: 'رئيس فرع', asst_sci: 'معاون العميد للشؤون العلمية', asst_adm: 'معاون العميد للشؤون الإدارية', asst_stu: 'معاون العميد لشؤون الطلبة', kiosk: 'شاشة قاعة (QR)', admin: 'مدير النظام' };
 const STAGE = { 1: 'الأولى', 2: 'الثانية', 3: 'الثالثة', 4: 'الرابعة' };
 const STATUS = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'حضر الساعة الأولى فقط', plast: 'حضر الساعة الأخيرة فقط' };
-const APP_BUILD = '1.8';
+const APP_BUILD = '2.1';
 const BSHORT = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'أول ساعة', plast: 'آخر ساعة' };
 const BADGE = { absent: 'bad', excused: 'exc', pfirst: 'part', plast: 'part' };
 const isPartial = st => st === 'pfirst' || st === 'plast';
 const CFG = window.APP_CONFIG || {};
-const ACTIONS = [['manageStudents', 'إدارة الطلبة (إضافة / تعديل / حذف)'], ['manageTeachers', 'إدارة التدريسيين ومسؤولي المختبرات'], ['manageSubjects', 'إدارة المواد وتخصيصها'],
+const ACTIONS = [['manageNotices', 'إصدار التبليغات للطلبة والكادر'], ['manageExams', 'اللجان الامتحانية والببل شيت'], ['manageGrades', 'إدخال الدرجات'], ['scanStaff', 'مسح هويات الكوادر وتسجيل حضورهم'], ['manageStudents', 'إدارة الطلبة (إضافة / تعديل / حذف)'], ['manageTeachers', 'إدارة التدريسيين ومسؤولي المختبرات'], ['manageSubjects', 'إدارة المواد وتخصيصها'],
   ['recordAttendance', 'تسجيل الغياب'], ['editAttendance', 'تعديل حضور محاضرة مسجّلة سابقاً'], ['deleteAttendance', 'حذف محاضرة مسجّلة'], ['viewAudit', 'عرض سجل التعديلات'], ['manageLeaves', 'إدخال الإجازات (لطالب أو مرحلة أو قسم لفترة من تاريخ إلى تاريخ)'], ['manageBranches', 'إدارة فروع القسم (إضافة / تعديل / حذف)'], ['viewReports', 'عرض التقارير ولوحة المتابعة'], ['exportData', 'تصدير البيانات'], ['importData', 'استيراد البيانات'], ['printCards', 'تصميم وطباعة هويات الطلبة'], ['forceLogout', 'إنهاء جلسات المستخدمين (إجبارهم على تسجيل الدخول من جديد)'], ['viewPresence', 'عرض المتصلين وحالة دخول المستخدمين'], ['followTeachers', 'صفحة متابعة التدريسيين'], ['manageSchedule', 'إدارة الجدول الأسبوعي والقاعات'], ['approveRequests', 'الموافقة على طلبات الإجازة والتعويض'], ['manageTickets', 'متابعة بلاغات الأعطال والصيانة'], ['viewCheckins', 'عرض حضور الكوادر والمحاضرات الفائتة'], ['manageCheckin', 'إعداد حضور الكوادر (تفعيل / إلغاء / الشروط)'], ['showGate', 'عرض شاشة الرمز المتغيّر للحضور'], ['manageStudentApp', 'إعداد تطبيق الطالب ورموز التفعيل']];
-const ALL_ON = Object.fromEntries(ACTIONS.map(a => [a[0], !['forceLogout','viewPresence','followTeachers','manageCheckin','showGate','manageStudentApp'].includes(a[0])]));
+const ALL_ON = Object.fromEntries(ACTIONS.map(a => [a[0], !['forceLogout','viewPresence','followTeachers','manageCheckin','showGate','manageStudentApp','scanStaff'].includes(a[0])]));
 const DEFAULT_PERMS = {
-  head: ALL_ON,
-  rapporteur: Object.assign({}, ALL_ON, { viewAudit: false, approveRequests: false, viewCheckins: false }),
-  affairs: { viewReports: true, exportData: true, printCards: true, manageStudentApp: true },
-  dean: { viewReports: true, exportData: true, followTeachers: true, viewPresence: true, viewCheckins: true, approveRequests: true },
-  branchhead: ALL_ON,
-  asst_sci: { viewReports: true, exportData: true, followTeachers: true, viewPresence: true, viewCheckins: true, manageSchedule: true, approveRequests: true, manageSubjects: true, manageTeachers: true },
-  asst_adm: { viewReports: true, followTeachers: true, viewPresence: true, viewCheckins: true, approveRequests: true, manageTickets: true, manageCheckin: true, showGate: true, manageTeachers: true },
-  asst_stu: { viewReports: true, exportData: true, printCards: true, manageStudentApp: true, manageStudents: true, manageLeaves: true, approveRequests: true },
-  teacher: { recordAttendance: true, editAttendance: true, viewReports: true, exportData: true }
+  head: Object.assign({}, ALL_ON, { scanStaff: true }),
+  rapporteur: Object.assign({}, ALL_ON, { manageNotices: false, manageExams: false, manageGrades: false, viewAudit: false, approveRequests: false, viewCheckins: false }),
+  affairs: { manageNotices: true, viewReports: true, exportData: true, printCards: true, manageStudentApp: true },
+  dean: { manageNotices: true, viewReports: true, exportData: true, followTeachers: true, viewPresence: true, viewCheckins: true, approveRequests: true },
+  branchhead: Object.assign({}, ALL_ON, { scanStaff: true }),
+  asst_sci: { manageNotices: true, manageExams: true, manageGrades: true, viewReports: true, exportData: true, followTeachers: true, viewPresence: true, viewCheckins: true, manageSchedule: true, approveRequests: true, manageSubjects: true, manageTeachers: true },
+  asst_adm: { manageNotices: true, viewReports: true, followTeachers: true, viewPresence: true, viewCheckins: true, approveRequests: true, manageTickets: true, manageCheckin: true, showGate: true, manageTeachers: true, scanStaff: true },
+  asst_stu: { manageNotices: true, viewReports: true, exportData: true, printCards: true, manageStudentApp: true, manageStudents: true, manageLeaves: true, approveRequests: true },
+  teacher: { manageGrades: true, recordAttendance: true, editAttendance: true, viewReports: true, exportData: true }
 };
 const PERM_ROLES = ['head', 'branchhead', 'rapporteur', 'affairs', 'dean', 'asst_sci', 'asst_adm', 'asst_stu', 'teacher'];
 const WIDE_ROLES = ['affairs', 'dean', 'asst_sci', 'asst_adm', 'asst_stu'];
@@ -143,11 +143,18 @@ function navItems() {
   if (can('manageSchedule') || me().role === 'dean' || seesAll()) n.push(['timetable', 'الجدول الأسبوعي']);
   if (can('manageSchedule')) n.push(['rooms', 'القاعات والمختبرات']);
   if (me().role === 'teacher') n.push(['mysched', 'جدولي وحضوري']);
-  if (can('viewCheckins')) n.push(['staffatt', 'حضور الكوادر والفائتة']);
+  if (can('viewCheckins')) n.push(['staffatt', 'حضور الكادر (كل الأنواع) والفائتة']);
+  if (hasStaffId()) n.push(['myid', 'هويتي الرقمية']);
+  if (can('scanStaff') && ckCfg().enabled) n.push(['scanstaff', 'مسح هويات الكوادر']);
+  if (can('viewCheckins') || can('viewReports') || me().role === 'teacher') n.push(['plog', 'سجل التواجد']);
   if (can('manageCheckin') || can('showGate')) n.push(['gate', 'شاشة الحضور والإعداد']);
   if (can('manageCheckin') || can('showGate')) n.push(['kiosk', 'شاشة القاعة (QR)']);
   if (can('manageStudentApp')) n.push(['studentapp', 'تطبيق الطالب']);
   if (!isAdmin()) n.push(['requests', 'الطلبات']);
+  n.push(['notices', 'التبليغات']);
+  if (can('manageGrades') || can('manageExams')) n.push(['grades', 'الدرجات']);
+  if (can('manageExams') || live('committees').length) n.push(['committees', 'اللجان الامتحانية']);
+  if (can('manageExams') || me().role === 'teacher') n.push(['omr', 'الببل شيت']);
   n.push(['tickets', 'الأعطال والصيانة'], ['alerts', 'التنبيهات']);
   if (!isAdmin() && !isWide() && me().role !== 'branchhead' && can('manageBranches') && !(get('departments', me().deptId) || {}).parentId) n.push(['branches', 'فروع القسم']);
   if (can('viewAudit')) n.push(['audit', 'سجل التعديلات']);
@@ -548,7 +555,7 @@ function kpiClick(k, C, rows, el) {
 }
 
 /* ---------- التقرير الرسومي (PDF عبر الطباعة) ---------- */
-function printHtml(title, body) {
+function printHtml(title, body, extraCss) {
   const old = document.getElementById('printFrame'); if (old) old.remove();
   const f = document.createElement('iframe'); f.id = 'printFrame'; f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
   document.body.appendChild(f);
@@ -560,7 +567,7 @@ function printHtml(title, body) {
   table{width:100%;border-collapse:collapse;margin-top:6px}th,td{border:1px solid #cbd5e1;padding:4px 6px;text-align:right}th{background:#e2e8f0}tr{break-inside:avoid}
   .ch{break-inside:avoid}.row2{display:flex;gap:12px}.row2>div{flex:1}.ft{margin-top:14px;border-top:1px solid #cbd5e1;padding-top:6px;color:#64748b;font-size:10px;text-align:center}
   .lg{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;margin-top:4px}.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-left:4px}
-  </style></head><body>${body}</body></html>`); d.close();
+  ${extraCss || ''}</style></head><body>${body}</body></html>`); d.close();
   const go = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('تعذّرت الطباعة', true); } };
   setTimeout(go, 400);
 }
@@ -661,7 +668,7 @@ const MANAGE = {
       { key: 'teacherAltId', label: 'التدريسي البديل (اختياري)', type: 'select', options: personOpts('teacher', d) },
       { key: 'labId', label: 'مسؤول المختبر', type: 'select', options: personOpts('lab', d) },
       { key: 'labAltId', label: 'مسؤول المختبر البديل (اختياري)', type: 'select', options: personOpts('lab', d) },
-      { key: 'attendMethods', label: 'طرق تسجيل الحضور لهذه المادة (اتركها فارغة لاعتماد الإعداد العام)', type: 'checks', options: [['tabletQR', 'QR القاعة (الطالب يمسحه)'], ['lecturerScan', 'التدريسي يمسح هوية الطالب'], ['manual', 'يدوي']] }, ...deptField()]; },
+      { key: 'attendMethods', label: 'طرق تسجيل الحضور لهذه المادة (اتركها فارغة لاعتماد الإعداد العام)', type: 'checks', options: [['tabletQR', 'QR القاعة (الطالب يمسحه)'], ['lecturerScan', 'التدريسي يمسح هوية الطالب'], ['code', 'رمز المحاضرة يدخله الطالب'], ['geo', 'اشتراط الموقع'], ['manual', 'يدوي']] }, ...deptField()]; },
     perm: 'manageSubjects', needDept: true,
     expHead: ['المادة', 'المرحلة', 'الشعبة', 'نظري', 'عملي', 'تدريسي', 'بديل التدريسي', 'مسؤول المختبر', 'بديل مسؤول المختبر'],
     expRow: r => [r.name, STAGE[r.stage] || '', r.section || '', planOf(r, 'theory'), planOf(r, 'lab'), r.teacherId ? teacherName(r.teacherId) : '', r.teacherAltId ? teacherName(r.teacherAltId) : '', r.labId ? teacherName(r.labId) : '', r.labAltId ? teacherName(r.labAltId) : ''],
@@ -1285,6 +1292,7 @@ function staffForm(row, el) {
 }
 
 const SCREENS = {
+  notices: noticesScreen, grades: gradesScreen, committees: committeesScreen, omr: omrScreen, myid: staffIdScreen, scanstaff: scanStaffScreen, plog: presenceLogScreen,
   home: homeScreen, attend: attendScreen, reports: reportsScreen,
   students: manageScreen('students'), subjects: manageScreen('subjects'),
   staff: staffScreen, universities: manageScreen('universities'), colleges: manageScreen('colleges'), departments: manageScreen('departments'), settings: settingsScreen, permissions: permsScreen, idcards: idcardsScreen, followup: followScreen, presence: presenceScreen, timetable: timetableScreen, rooms: roomsScreen, mysched: mySchedScreen, staffatt: staffAttScreen, gate: gateScreen, requests: requestsScreen, tickets: ticketsScreen, alerts: alertsScreen, kiosk: kioskScreen, studentapp: studentAppScreen, audit: auditScreen, leaves: manageScreen('leaves'), branches: manageScreen('branches')

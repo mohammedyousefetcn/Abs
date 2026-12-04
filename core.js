@@ -1,6 +1,6 @@
 'use strict';
 /* النواة: التخزين المحلي (IndexedDB) + قائمة الانتظار + المزامنة مع Apps Script */
-const TABLES = ['departments', 'teachers', 'subjects', 'students', 'sessions', 'absences', 'users', 'settings', 'audit', 'leaves', 'rooms', 'slots', 'requests', 'tickets', 'checkins', 'universities', 'colleges', 'photos'];
+const TABLES = ['departments', 'teachers', 'subjects', 'students', 'sessions', 'absences', 'users', 'settings', 'audit', 'leaves', 'rooms', 'slots', 'requests', 'tickets', 'checkins', 'universities', 'colleges', 'photos', 'notices', 'exams', 'committees', 'grades'];
 const state = { locked: false, apiUrl: '', token: '', user: null, since: 0, epoch: '', offset: 0, pending: 0, status: 'idle', lastSync: 0, error: '' };
 const DB = {};
 TABLES.forEach(t => DB[t] = new Map());
@@ -17,7 +17,7 @@ function uid(p) {
 
 function openDB() {
   return new Promise((res, rej) => {
-    const r = indexedDB.open('absence-app', 6);
+    const r = indexedDB.open('absence-app', 7);
     r.onupgradeneeded = () => {
       const db = r.result;
       TABLES.forEach(t => { if (!db.objectStoreNames.contains(t)) db.createObjectStore(t, { keyPath: 'id' }); });
@@ -198,7 +198,7 @@ function setStatus(s) { state.status = s; emit('status'); }
 
 window.addEventListener('online', () => syncNow());
 window.addEventListener('offline', () => setStatus('offline'));
-setInterval(() => { if (state.token && navigator.onLine && !document.hidden) syncNow(); }, 30000);
+setInterval(() => { if (state.token && navigator.onLine) syncNow(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state.token) syncNow(); });
 window.addEventListener('focus', () => { if (state.token) syncNow(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'abs-sync') syncNow(); });

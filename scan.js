@@ -72,12 +72,17 @@ function kioskScreen(el) {
 /* ---------- مسح التدريسي لهويات الطلبة (داخل تسجيل الغياب) ---------- */
 const attCfg = () => Object.assign({ tabletQR: true, lecturerScan: true }, get('settings', 'attend') || {});
 function mobilePanel(s) {
-  const a = attCfg(), on = s.attendMethods && s.attendMethods.length ? s.attendMethods : ['tabletQR', 'lecturerScan'].filter(k => a[k]);
+  const a = attCfg(), on = s.attendMethods && s.attendMethods.length ? s.attendMethods : ['tabletQR', 'lecturerScan', 'code'].filter(k => a[k]);
   if (!on.length) return '';
-  return `<div class="card" style="padding:8px 12px"><div class="row">${on.includes('lecturerScan') ? '<button class="btn ghost sm" id="mScan">📲 مسح هويات الطلبة</button>' : ''}<button class="btn ghost sm" id="mLoad">⬇ جلب حضور الموبايل (${on.includes('tabletQR') ? 'QR القاعة' : ''}${on.length > 1 ? ' + ' : ''}${on.includes('lecturerScan') ? 'مسح الهوية' : ''})</button></div></div>`;
+  return `<div class="card" style="padding:8px 12px"><div class="row">${on.includes('code') ? '<button class="btn ghost sm" id="mCode">🔢 رمز المحاضرة</button>' : ''}${on.includes('lecturerScan') ? '<button class="btn ghost sm" id="mScan">📲 مسح هويات الطلبة</button>' : ''}<button class="btn ghost sm" id="mLoad">⬇ جلب حضور الموبايل (${on.includes('tabletQR') ? 'QR القاعة' : ''}${on.length > 1 ? ' + ' : ''}${on.includes('lecturerScan') ? 'مسح الهوية' : ''})</button></div></div>`;
 }
 function mobileBind(s, list, rerender) {
   if ($('#mScan')) $('#mScan').onclick = () => openScanner({ title: 'مسح هوية طالب', hint: 'اطلب من الطالب فتح هويته الرقمية ووجّه الكاميرا نحو الرمز', onCode: async code => { const r = await api('scanStudent', { subjectId: s.id, type: att.type, section: att.section, payload: code }); if (!r.ok) { toast(r.error, true); return; } toast('✔ ' + r.name + (r.repeated ? ' (مسجَّل سابقاً)' : '')); showScanPhoto(r); } });
+  if ($('#mCode')) $('#mCode').onclick = () => {
+    showModal('رمز المحاضرة', '<div style="text-align:center"><div id="mcV" style="font-size:3.6rem;font-weight:700;letter-spacing:.2em;direction:ltr;color:#1e3a8a">······</div><div class="muted" id="mcT"></div><p class="muted">اعرض الرمز على السبورة ليدخله الطلبة في تطبيقهم (تبويب «حضوري»). يتغيّر كل دقيقة.</p><button class="btn ghost" data-close>إغلاق</button></div>');
+    const tick = async () => { if (!$('#mcV')) return; let w = 5000; try { const r = await api('classCode', { subjectId: s.id, type: att.type, section: att.section }); if (r.ok) { $('#mcV').textContent = r.code; $('#mcT').textContent = 'يتغيّر بعد ' + r.ttl + ' ثانية'; w = Math.min(15000, r.ttl * 1000 + 300); } else $('#mcT').textContent = r.error; } catch (e) { $('#mcT').textContent = e.message; } setTimeout(tick, w); };
+    tick();
+  };
   if ($('#mLoad')) $('#mLoad').onclick = async () => {
     try {
       if (!navigator.onLine) throw new Error('يلزم اتصال بالإنترنت');
@@ -98,6 +103,8 @@ function studentAppScreen(el) {
    <form id="saF"><h3 style="margin:8px 0">طرق الحضور بالموبايل</h3>
    <label class="f chk"><input type="checkbox" name="tabletQR"${a.tabletQR !== false ? ' checked' : ''}> الطالب يمسح QR المتغيّر على شاشة القاعة</label>
    <label class="f chk"><input type="checkbox" name="lecturerScan"${a.lecturerScan !== false ? ' checked' : ''}> التدريسي يمسح هوية الطالب الرقمية</label>
+   <label class="f chk"><input type="checkbox" name="code"${a.code ? ' checked' : ''}> الطالب يدخل رمز المحاضرة (6 أرقام) يعرضه التدريسي</label>
+   <label class="f chk"><input type="checkbox" name="geo"${a.geo ? ' checked' : ''}> اشتراط موقع الطالب ضمن نطاق الكلية (يُعلَّم «بلا موقع/خارج النطاق»)</label>
    <label class="f chk"><input type="checkbox" name="bind"${a.bind ? ' checked' : ''}> ربط حساب الطالب بجهاز واحد (لمسح QR القاعة)</label>
    <label class="f">مدة صلاحية QR القاعة (ثانية)<input name="windowSec" type="number" min="10" max="120" value="${a.windowSec || 20}"></label>
    <p class="muted">يمكن تخصيص الطرق لكل مادة من نموذج المادة.</p>
@@ -112,7 +119,7 @@ function studentAppScreen(el) {
   $('#sapD').onchange = e => { SAPP.dept = e.target.value; }; $('#sapS').onchange = e => { SAPP.stage = e.target.value; };
   $('#saF').onsubmit = async e => {
     e.preventDefault(); const f = e.target, g = n => f.querySelector('[name=' + n + ']');
-    try { const r = await api('attendConfig', { attend: { tabletQR: g('tabletQR').checked, lecturerScan: g('lecturerScan').checked, bind: g('bind').checked, windowSec: +g('windowSec').value }, student: { mode: g('mode').value, photoSelf: g('photoSelf').checked } }); if (!r.ok) throw new Error(r.error || 'فشل'); for (const k of Object.keys(r.cfg)) { DB.settings.set(r.cfg[k].id, r.cfg[k]); try { await txMulti(['settings'], 'readwrite', st => st.settings.put(r.cfg[k])); } catch (x) { } } toast('تم حفظ الإعداد'); } catch (x) { toast(x.message, true); }
+    try { const r = await api('attendConfig', { attend: { tabletQR: g('tabletQR').checked, lecturerScan: g('lecturerScan').checked, code: g('code').checked, geo: g('geo').checked, bind: g('bind').checked, windowSec: +g('windowSec').value }, student: { mode: g('mode').value, photoSelf: g('photoSelf').checked } }); if (!r.ok) throw new Error(r.error || 'فشل'); for (const k of Object.keys(r.cfg)) { DB.settings.set(r.cfg[k].id, r.cfg[k]); try { await txMulti(['settings'], 'readwrite', st => st.settings.put(r.cfg[k])); } catch (x) { } } toast('تم حفظ الإعداد'); } catch (x) { toast(x.message, true); }
   };
   const gen = async regen => {
     const ids = live('students').filter(x => (!SAPP.dept || x.deptId === SAPP.dept) && (!SAPP.stage || String(x.stage) === SAPP.stage) && (isAdmin() || seesAll() || myDepts().includes(x.deptId))).map(x => x.id);

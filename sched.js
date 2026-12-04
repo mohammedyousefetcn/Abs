@@ -12,6 +12,7 @@ const dowOf = d => new Date(d + 'T00:00:00').getDay();
 const addDays = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
 const nowHM = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 const roomName = id => (get('rooms', id) || {}).name || '—';
+const slotTeachers = sl => [slotTeacher(sl)].concat(sl.teacherIds || []).filter(Boolean);
 const slotTeacher = sl => sl.teacherId || (() => { const s = get('subjects', sl.subjectId); return s ? staffOf(s, sl.type)[0] || '' : ''; })();
 const slotText = sl => `${subjectName(sl.subjectId)} (${TYPE[sl.type] || ''}${sl.section ? ' · شعبة ' + sl.section : ''}${sl.stage ? ' · م' + sl.stage : ''})`;
 const hm = t => String(t || '').slice(0, 5);
@@ -60,7 +61,7 @@ function timetableScreen(el) {
    <select id="tvT"><option value="">كل التدريسيين</option>${tchOpts.map(t => `<option value="${t.id}"${t.id === TV.teacher ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
    <select id="tvR"><option value="">كل القاعات</option>${live('rooms').sort(byName).map(r => `<option value="${r.id}"${r.id === TV.room ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select>
    ${canEdit ? '<button class="btn" id="tvAdd">+ إضافة محاضرة</button>' : ''}<button class="btn ghost" id="tvP">طباعة</button>${can('exportData') ? '<button class="btn ghost" id="tvX">تصدير CSV</button>' : ''}</div></div>
-  ${DAY_ORDER.map(d => { const ds = slots.filter(s => (s.date ? dowOf(s.date) : Number(s.day)) === d).sort((a, b) => a.start.localeCompare(b.start)); return ds.length ? `<div class="card"><h2 style="font-size:1.1rem">${DAYS[d]}</h2><div class="tblwrap"><table><thead><tr><th>الوقت</th><th>المادة</th><th>التدريسي</th><th>القاعة</th><th></th></tr></thead><tbody>${ds.map(s => `<tr${confl.has(s.id) ? ' style="background:#fef2f2"' : ''}><td><span dir="ltr">${hm(s.start)}–${hm(s.end)}</span>${s.date ? '<br><small class="muted">تعويضية ' + esc(s.date) + '</small>' : ''}</td><td>${esc(slotText(s))}</td><td>${esc(teacherName(slotTeacher(s)))}</td><td>${esc(roomName(s.roomId))}</td><td>${confl.has(s.id) ? '<span class="badge bad">تعارض</span> ' : ''}${canEdit ? `<button class="btn ghost" data-e="${s.id}">تعديل</button> <button class="btn ghost" data-d="${s.id}">حذف</button>` : ''}</td></tr>`).join('')}</tbody></table></div></div>` : ''; }).join('') || '<div class="card empty">لا توجد محاضرات في الجدول</div>'}`;
+  ${DAY_ORDER.map(d => { const ds = slots.filter(s => (s.date ? dowOf(s.date) : Number(s.day)) === d).sort((a, b) => a.start.localeCompare(b.start)); return ds.length ? `<div class="card"><h2 style="font-size:1.1rem">${DAYS[d]}</h2><div class="tblwrap"><table><thead><tr><th>الوقت</th><th>المادة</th><th>التدريسي</th><th>القاعة</th><th></th></tr></thead><tbody>${ds.map(s => `<tr${confl.has(s.id) ? ' style="background:#fef2f2"' : ''}><td><span dir="ltr">${hm(s.start)}–${hm(s.end)}</span>${s.date ? '<br><small class="muted">تعويضية ' + esc(s.date) + '</small>' : ''}</td><td>${esc(slotText(s))}</td><td>${esc(slotTeachers(s).map(teacherName).join('، '))}</td><td>${esc(roomName(s.roomId))}</td><td>${confl.has(s.id) ? '<span class="badge bad">تعارض</span> ' : ''}${canEdit ? `<button class="btn ghost" data-e="${s.id}">تعديل</button> <button class="btn ghost" data-d="${s.id}">حذف</button>` : ''}</td></tr>`).join('')}</tbody></table></div></div>` : ''; }).join('') || '<div class="card empty">لا توجد محاضرات في الجدول</div>'}`;
   const rr = () => timetableScreen(el);
   if ($('#tvD')) $('#tvD').onchange = e => { TV.dept = e.target.value; rr(); };
   $('#tvS').onchange = e => { TV.stage = e.target.value; rr(); }; $('#tvT').onchange = e => { TV.teacher = e.target.value; rr(); }; $('#tvR').onchange = e => { TV.room = e.target.value; rr(); };
@@ -72,6 +73,7 @@ function timetableScreen(el) {
       { key: 'day', label: 'اليوم', type: 'select', blank: false, options: DAY_ORDER.map(d => [String(d), DAYS[d]]) }, { key: 'start', label: 'من', type: 'time', required: true }, { key: 'end', label: 'إلى', type: 'time', required: true },
       { key: 'roomId', label: 'القاعة / المختبر', type: 'select', options: live('rooms').sort(byName).map(r => [r.id, r.name]) },
       { key: 'teacherId', label: 'التدريسي (اتركه فارغاً لاعتماد تدريسي المادة)', type: 'select', options: live('teachers').filter(t => isAdmin() || myDepts().includes(t.deptId)).sort(byName).map(t => [t.id, t.name]) },
+      { key: 'teacherIds', label: 'كادر إضافي يحضر المحاضرة نفسها (اختياري، مثل المشاركة في العملي)', type: 'checks', options: live('teachers').filter(t => isAdmin() || myDepts().includes(t.deptId)).sort(byName).map(t => [t.id, t.name]) },
       { key: 'date', label: 'تاريخ محدد (لمحاضرة تعويضية لمرة واحدة فقط، وإلا اتركه فارغاً)', type: 'date' }],
     onSave: async v => {
       const sb = get('subjects', v.subjectId); if (!sb) throw new Error('اختر المادة');
@@ -99,7 +101,7 @@ function occurrences(from, to, tids) {
   const out = []; if (from > to) return out;
   for (let d = from, n = 0; d <= to && n < 400; d = addDays(d, 1), n++) {
     const w = dowOf(d);
-    live('slots').forEach(sl => { if ((sl.date ? sl.date === d : Number(sl.day) === w) && (!tids || tids.includes(slotTeacher(sl)))) out.push({ sl, d }); });
+    live('slots').forEach(sl => { if ((sl.date ? sl.date === d : Number(sl.day) === w) && (!tids || slotTeachers(sl).some(x => tids.includes(x)))) out.push({ sl, d }); });
   }
   return out;
 }
@@ -121,7 +123,7 @@ function mySchedScreen(el) {
    ${inToday.length ? '<div class="muted">اليوم: ' + inToday.map(c => (c.kind === 'out' ? 'انصراف ' : 'حضور ') + esc(c.time)).join(' · ') + '</div>' : ''}</div>` : ''}
   <div class="card"><h2>محاضراتي اليوم</h2>${todays.length ? `<div class="tblwrap"><table><thead><tr><th>الوقت</th><th>المادة</th><th>القاعة</th><th>الحالة</th></tr></thead><tbody>${todays.map(({ sl, d }) => { const done = sessionFor(sl, d), late = sl.end < nowHM(); return `<tr><td><span dir="ltr">${hm(sl.start)}–${hm(sl.end)}</span></td><td>${esc(slotText(sl))}</td><td>${esc(roomName(sl.roomId))}</td><td>${done ? '<span class="badge ok">سُجّلت</span>' : late ? '<span class="badge bad">لم تُسجَّل</span>' : '<span class="badge">قادمة</span>'}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">لا محاضرات اليوم</div>'}</div>
   ${missed.length ? `<div class="card"><h2>محاضرات لم تُسجَّل (آخر 14 يوماً)</h2><div class="tblwrap"><table><tbody>${missed.map(({ sl, d }) => `<tr><td>${esc(d)}</td><td>${DAYS[dowOf(d)]}</td><td>${esc(slotText(sl))}</td><td>${hm(sl.start)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
-  <div class="card"><h2>جدولي الأسبوعي</h2><div class="tblwrap"><table><tbody>${DAY_ORDER.map(dw => live('slots').filter(s => !s.date && Number(s.day) === dw && tid.includes(slotTeacher(s))).sort((a, b) => a.start.localeCompare(b.start)).map(s => `<tr><td>${DAYS[dw]}</td><td><span dir="ltr">${hm(s.start)}–${hm(s.end)}</span></td><td>${esc(slotText(s))}</td><td>${esc(roomName(s.roomId))}</td></tr>`).join('')).join('') || '<tr><td class="empty">لا يوجد جدول مخصص لك بعد</td></tr>'}</tbody></table></div></div>`;
+  <div class="card"><h2>جدولي الأسبوعي</h2><div class="tblwrap"><table><tbody>${DAY_ORDER.map(dw => live('slots').filter(s => !s.date && Number(s.day) === dw && slotTeachers(s).some(x => tid.includes(x))).sort((a, b) => a.start.localeCompare(b.start)).map(s => `<tr><td>${DAYS[dw]}</td><td><span dir="ltr">${hm(s.start)}–${hm(s.end)}</span></td><td>${esc(slotText(s))}</td><td>${esc(roomName(s.roomId))}</td></tr>`).join('')).join('') || '<tr><td class="empty">لا يوجد جدول مخصص لك بعد</td></tr>'}</tbody></table></div></div>`;
   const doCk = async kind => {
     const btn = kind === 'in' ? $('#ckIn') : $('#ckOut'); btn.disabled = true;
     try {
@@ -147,6 +149,9 @@ function gateScreen(el) {
   ${canCfg ? `<div class="card"><h2>إعداد حضور الكوادر</h2><form id="ckF">
    <label class="f chk"><input type="checkbox" name="enabled"${cfg.enabled ? ' checked' : ''}> تفعيل تسجيل حضور الكوادر (يمكن إلغاؤه في أي وقت)</label>
    <label class="f chk"><input type="checkbox" name="requireCode"${cfg.requireCode !== false ? ' checked' : ''}> اشتراط الرمز المتغيّر (يثبت أنه أمام الشاشة في الكلية)</label>
+   <label class="f chk"><input type="checkbox" name="allowCode"${cfg.allowCode !== false ? ' checked' : ''}> السماح بتسجيل الحضور بالرمز المتغيّر</label>
+   <label class="f chk"><input type="checkbox" name="allowRoomQR"${cfg.allowRoomQR !== false ? ' checked' : ''}> السماح بمسح QR القاعة</label>
+   <label class="f chk"><input type="checkbox" name="allowIdScan"${cfg.allowIdScan !== false ? ' checked' : ''}> السماح بمسح الهوية الرقمية للكادر من رئيس القسم/المعاون</label>
    <label class="f chk"><input type="checkbox" name="requireGeo"${cfg.requireGeo ? ' checked' : ''}> اشتراط الموقع الجغرافي ضمن نطاق الكلية</label>
    <div class="row"><label class="f grow">خط العرض<input name="lat" type="number" step="any" value="${cfg.lat || ''}" dir="ltr"></label><label class="f grow">خط الطول<input name="lng" type="number" step="any" value="${cfg.lng || ''}" dir="ltr"></label><label class="f grow">النطاق (متر)<input name="radius" type="number" value="${cfg.radius || 300}"></label></div>
    <div class="row"><button type="button" class="btn ghost" id="ckHere">اعتماد موقعي الحالي مركزاً للكلية</button></div>
@@ -165,40 +170,44 @@ function gateScreen(el) {
     $('#ckHere').onclick = () => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => { $('#ckF [name=lat]').value = p.coords.latitude.toFixed(6); $('#ckF [name=lng]').value = p.coords.longitude.toFixed(6); toast('تم أخذ الموقع، اضغط حفظ'); }, () => toast('تعذّر تحديد الموقع، اسمح للمتصفح به', true), { enableHighAccuracy: true, timeout: 15000 }) : toast('المتصفح لا يدعم الموقع', true);
     $('#ckF').onsubmit = async e => {
       e.preventDefault(); const f = e.target, g = n => f.querySelector('[name=' + n + ']');
-      const cfg2 = { enabled: g('enabled').checked, requireCode: g('requireCode').checked, requireGeo: g('requireGeo').checked, lat: +g('lat').value, lng: +g('lng').value, radius: +g('radius').value, bindDevice: g('bindDevice').checked, block: g('block').checked, windowSec: +g('windowSec').value };
+      const cfg2 = { enabled: g('enabled').checked, requireCode: g('requireCode').checked, requireGeo: g('requireGeo').checked, lat: +g('lat').value, lng: +g('lng').value, radius: +g('radius').value, bindDevice: g('bindDevice').checked, block: g('block').checked, windowSec: +g('windowSec').value, allowCode: g('allowCode').checked, allowRoomQR: g('allowRoomQR').checked, allowIdScan: g('allowIdScan').checked };
       if (cfg2.requireGeo && (!cfg2.lat || !cfg2.lng)) return toast('حدّد موقع الكلية أولاً', true);
       try { const r = await api('checkinConfig', { cfg: cfg2 }); if (!r.ok) throw new Error(r.error || 'فشل'); DB.settings.set('checkin', r.cfg); try { await txMulti(['settings'], 'readwrite', st => st.settings.put(r.cfg)); } catch (x) { } toast(cfg2.enabled ? 'تم الحفظ — حضور الكوادر مفعّل' : 'تم الحفظ — حضور الكوادر غير مفعّل'); renderShell(); render(); } catch (x) { toast(x.message, true); }
     };
   }
 }
 /* ---------- حضور الكوادر والمحاضرات الفائتة ---------- */
-const SA = { from: '', to: '', teacher: '', tab: 'miss', flag: '' };
+const SA = { from: '', to: '', teacher: '', role: '', tab: 'miss', flag: '' };
+const userTids = u => (u.teacherIds || []).concat(u.teacherId ? [u.teacherId] : []);
+const userDept = u => u.deptId || ((get('teachers', userTids(u)[0]) || {}).deptId) || '';
 function staffAttScreen(el) {
   if (!SA.from) { SA.from = addDays(today(), -14); SA.to = today(); }
-  const tch = live('teachers').filter(t => seesAll() || myDepts().includes(t.deptId)).sort(byName), tids = SA.teacher ? [SA.teacher] : tch.map(t => t.id);
+  const allPeople = live('users').filter(u => u.role !== 'admin' && u.role !== 'kiosk' && (seesAll() || !userDept(u) || myDepts().includes(userDept(u)))).sort(byName);
+  const tch = allPeople.filter(u => !SA.role || u.role === SA.role), pick = SA.teacher ? tch.filter(u => u.id === SA.teacher) : tch, pids = new Set(pick.map(u => u.id));
+  const tids = [].concat(...pick.map(userTids));
   const miss = missedList(SA.from, SA.to, tids);
-  const ck = live('checkins').filter(c => c.date >= SA.from && c.date <= SA.to && (!SA.teacher || c.teacherId === SA.teacher) && (!SA.flag || (SA.flag === 'bad' ? !c.confirmed : c.confirmed))).sort((a, b) => b.at - a.at);
+  const ck = live('checkins').filter(c => c.date >= SA.from && c.date <= SA.to && pids.has(c.userId) && (!SA.flag || (SA.flag === 'bad' ? !c.confirmed : c.confirmed))).sort((a, b) => b.at - a.at);
   el.innerHTML = `<div class="card"><h2>حضور الكوادر والمحاضرات الفائتة</h2><p class="muted">«فائتة» = محاضرة في الجدول لم يُسجَّل لها غياب في موعدها ولا إجازة معتمدة. ${ckCfg().enabled ? '' : 'حضور الكوادر غير مفعّل حالياً.'}</p>
    <div class="filters"><label class="f">من<input type="date" id="saF" value="${SA.from}"></label><label class="f">إلى<input type="date" id="saT" value="${SA.to}"></label>
-   <select id="saP"><option value="">كل الكادر</option>${tch.map(t => `<option value="${t.id}"${t.id === SA.teacher ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
+   <select id="saRl"><option value="">كل الأنواع</option>${Object.entries(ROLE).filter(([k]) => allPeople.some(u => u.role === k)).map(([k, l]) => `<option value="${k}"${k === SA.role ? ' selected' : ''}>${l}</option>`).join('')}</select><select id="saP"><option value="">كل الكادر</option>${tch.map(t => `<option value="${t.id}"${t.id === SA.teacher ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
    <select id="saTab"><option value="miss"${SA.tab === 'miss' ? ' selected' : ''}>المحاضرات الفائتة (${miss.length})</option><option value="ck"${SA.tab === 'ck' ? ' selected' : ''}>سجل الحضور والانصراف (${ck.length})</option><option value="sum"${SA.tab === 'sum' ? ' selected' : ''}>ملخّص لكل تدريسي (تقرير شهري)</option></select>
    ${SA.tab === 'ck' ? `<select id="saFl"><option value="">الكل</option><option value="bad"${SA.flag === 'bad' ? ' selected' : ''}>غير مؤكد فقط</option><option value="ok"${SA.flag === 'ok' ? ' selected' : ''}>مؤكد فقط</option></select>` : ''}
    ${can('exportData') ? '<button class="btn ghost" id="saX">تصدير CSV</button>' : ''}<button class="btn ghost" id="saP2">طباعة</button></div></div><div class="card" style="padding:0"><div class="tblwrap" id="saBody"></div></div>`;
   let H = [], rows = [];
   if (SA.tab === 'miss') { H = ['التاريخ', 'اليوم', 'التدريسي', 'المادة', 'الوقت', 'القاعة']; rows = miss.map(({ sl, d }) => [d, DAYS[dowOf(d)], teacherName(slotTeacher(sl)), slotText(sl), hm(sl.start) + '–' + hm(sl.end), roomName(sl.roomId)]); }
-  else if (SA.tab === 'ck') { H = ['التاريخ', 'الوقت', 'الاسم', 'العملية', 'الحالة', 'المسافة (م)', 'ملاحظات']; rows = ck.map(c => [c.date, c.time, c.name, c.kind === 'out' ? 'انصراف' : 'حضور', c.confirmed ? 'مؤكد' : 'غير مؤكد', c.dist == null ? '' : c.dist, (c.flags || []).map(f => FLAGN[f] || f).join('، ') + (c.newDevice ? ' (جهاز جديد مسجَّل)' : '')]); }
+  else if (SA.tab === 'ck') { H = ['التاريخ', 'الوقت', 'الاسم', 'النوع', 'الطريقة', 'العملية', 'الحالة', 'المسافة (م)', 'ملاحظات']; rows = ck.map(c => [c.date, c.time, c.name, ROLE[(get('users', c.userId) || {}).role] || '', (METH[c.method] || c.method || '') + (c.by ? ' · ' + c.by : ''), c.kind === 'out' ? 'انصراف' : 'حضور', c.confirmed ? 'مؤكد' : 'غير مؤكد', c.dist == null ? '' : c.dist, (c.flags || []).map(f => FLAGN[f] || f).join('، ') + (c.newDevice ? ' (جهاز جديد مسجَّل)' : '')]); }
   else {
-    H = ['التدريسي', 'القسم', 'محاضرات الجدول', 'المسجَّلة', 'الفائتة', 'أيام الحضور (مؤكد)', 'أيام الحضور (غير مؤكد)', 'نسبة الالتزام %'];
-    rows = tch.filter(t => !SA.teacher || t.id === SA.teacher).map(t => {
-      const occ = occurrences(SA.from, SA.to > today() ? today() : SA.to, [t.id]).filter(o => o.d < today() || o.sl.end < nowHM()).filter(o => !leaveOn(t.id, o.d)), ms = occ.filter(o => !sessionFor(o.sl, o.d));
-      const cs = ck.filter(c => c.teacherId === t.id && c.kind !== 'out'), okd = new Set(cs.filter(c => c.confirmed).map(c => c.date)).size, bad = new Set(cs.filter(c => !c.confirmed).map(c => c.date)).size;
-      return [t.name, deptName(t.deptId), occ.length, occ.length - ms.length, ms.length, okd, bad, occ.length ? Math.round((occ.length - ms.length) / occ.length * 100) : ''];
-    }).filter(r => r[2] || r[5] || r[6]);
+    H = ['الاسم', 'النوع', 'القسم', 'محاضرات الجدول', 'المسجَّلة', 'الفائتة', 'أيام الحضور (مؤكد)', 'أيام الحضور (غير مؤكد)', 'نسبة الالتزام %'];
+    rows = pick.map(u => {
+      const ts = userTids(u), occ = occurrences(SA.from, SA.to > today() ? today() : SA.to, ts.length ? ts : ['—']).filter(o => o.d < today() || o.sl.end < nowHM()).filter(o => !ts.some(x => leaveOn(x, o.d))), ms = occ.filter(o => !sessionFor(o.sl, o.d));
+      const cs = ck.filter(c => c.userId === u.id && c.kind !== 'out'), okd = new Set(cs.filter(c => c.confirmed).map(c => c.date)).size, bad = new Set(cs.filter(c => !c.confirmed).map(c => c.date)).size;
+      return [u.name, ROLE[u.role] || '', deptName(userDept(u)), ts.length ? occ.length : '—', ts.length ? occ.length - ms.length : '—', ts.length ? ms.length : '—', okd, bad, occ.length ? Math.round((occ.length - ms.length) / occ.length * 100) : ''];
+    }).filter(r => r[3] > 0 || r[6] || r[7] || !SA.role);
   }
   $('#saBody').innerHTML = `<table><thead><tr>${H.map(h => '<th>' + h + '</th>').join('')}</tr></thead><tbody>${rows.map(r => '<tr>' + r.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') || `<tr><td colspan="${H.length}" class="empty">لا توجد بيانات</td></tr>`}</tbody></table>`;
   const rr = () => staffAttScreen(el);
   $('#saF').onchange = e => { SA.from = e.target.value || SA.from; rr(); }; $('#saT').onchange = e => { SA.to = e.target.value || SA.to; rr(); };
-  $('#saP').onchange = e => { SA.teacher = e.target.value; rr(); }; $('#saTab').onchange = e => { SA.tab = e.target.value; rr(); };
+  $('#saRl').onchange = e => { SA.role = e.target.value; SA.teacher = ''; rr(); }; $('#saP').onchange = e => { SA.teacher = e.target.value; rr(); }; $('#saTab').onchange = e => { SA.tab = e.target.value; rr(); };
   if ($('#saFl')) $('#saFl').onchange = e => { SA.flag = e.target.value; rr(); };
   if ($('#saX')) $('#saX').onclick = () => downloadCsv('حضور-الكوادر-' + SA.tab + '-' + today() + '.csv', [H].concat(rows));
   $('#saP2').onclick = () => printHtml('تقرير الكوادر', `<h2>تقرير الكوادر — ${esc(SA.from)} إلى ${esc(SA.to)}</h2><table border="1" cellpadding="4" style="border-collapse:collapse;width:100%"><tr>${H.map(h => '<th>' + h + '</th>').join('')}</tr>${rows.map(r => '<tr>' + r.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('')}</table>`);
