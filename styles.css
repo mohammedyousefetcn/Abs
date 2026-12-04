@@ -149,3 +149,4 @@ th[data-sort-armed]{user-select:none}
 body.layedit .side [data-nav], body.layedit #main > *, body.layedit .kpis > *, body.layedit .mygrid > *{outline:2px dashed #f59e0b;outline-offset:-2px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 body.layedit #main input, body.layedit #main button, body.layedit #main select{pointer-events:none}
 .laydrag{opacity:.55;outline-color:#16a34a!important;cursor:grabbing}
+.pbks{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;margin:6px 0}.pbk{text-align:center;line-height:1.5}.pbk small{color:#64748b}.card .pbks{justify-content:flex-start}.card .pbk{text-align:right}

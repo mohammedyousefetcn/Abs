@@ -5,7 +5,7 @@ const KIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'ف�
 const SKIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'فني', head: 'رئيس قسم', rapporteur: 'مقرر قسم', affairs: 'مسؤول شؤون الطلبة', dean: 'عميد الكلية', branchhead: 'رئيس فرع', asst_sci: 'معاون العميد للشؤون العلمية', asst_adm: 'معاون العميد للشؤون الإدارية', asst_stu: 'معاون العميد لشؤون الطلبة', kiosk: 'شاشة قاعة (QR)', admin: 'مدير النظام' };
 const STAGE = { 1: 'الأولى', 2: 'الثانية', 3: 'الثالثة', 4: 'الرابعة' };
 const STATUS = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'حضر الساعة الأولى فقط', plast: 'حضر الساعة الأخيرة فقط' };
-const APP_BUILD = '2.5';
+const APP_BUILD = '2.6';
 const BSHORT = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'أول ساعة', plast: 'آخر ساعة' };
 const BADGE = { absent: 'bad', excused: 'exc', pfirst: 'part', plast: 'part' };
 const isPartial = st => st === 'pfirst' || st === 'plast';
@@ -162,10 +162,11 @@ function navItems() {
   n.push(['settings', 'الإعدادات والحساب']);
   return n;
 }
-const waLink = () => { const ph = brand().authorPhone; return ph ? `<a href="https://wa.me/${'964' + String(ph).replace(/^0/, '')}" target="_blank" rel="noopener" dir="ltr">${esc(ph)} (واتساب)</a>` : ''; };
-const personLine = p => `<b>${esc(p.name || '')}</b>${p.role ? ' (' + esc(p.role) + ')' : ''}${p.email ? ' · <span dir="ltr">' + esc(p.email) + '</span>' : ''}${p.phone ? ' · <span dir="ltr">' + esc(p.phone) + '</span>' : ''}`;
-const aboutPeopleLine = () => { const l = (brand().people || []).filter(p => p && p.name); return l.length ? '<br>' + l.map(personLine).join(' — ') : ''; };
-const footer = () => `<div class="foot">${esc(brand().university || '')} — ${esc(brand().college || '')}<br>تصميم وتطوير: ${esc(brand().author)} · <span dir="ltr">${esc(brand().authorEmail)}</span> · ${waLink()} ${aboutPeopleLine()} · الإصدار ${esc(APP_BUILD)}${CFG.VERSION !== APP_BUILD ? ' ⚠' : ''}</div>`;
+const waOf = ph => ph ? `<a href="https://wa.me/${'964' + String(ph).replace(/^0/, '')}" target="_blank" rel="noopener" dir="ltr">${esc(ph)}</a>` : '';
+/** كل شخص (المصمم والمطوّر والإضافيون) بنفس الشكل: الاسم ثم تحته البريد والهاتف، والصفة والبريد والهاتف اختيارية */
+const personBlock = p => `<div class="pbk"><b>${esc(p.name || '')}</b>${p.role ? ' <small>(' + esc(p.role) + ')</small>' : ''}${p.email ? '<div dir="ltr">✉ ' + esc(p.email) + '</div>' : ''}${p.phone ? '<div>📱 ' + waOf(p.phone) + '</div>' : ''}</div>`;
+const allPeople = () => { const b = brand(); return [{ name: b.author, role: 'تصميم وتطوير', email: b.authorEmail, phone: b.authorPhone }].concat(b.people || []).filter(p => p && p.name); };
+const footer = () => `<div class="foot">${esc(brand().university || '')} — ${esc(brand().college || '')}<div class="pbks">${allPeople().map(personBlock).join('')}</div>الإصدار ${esc(APP_BUILD)}${CFG.VERSION !== APP_BUILD ? ' ⚠' : ''}</div>`;
 const logoImg = () => `<img src="${esc(brand().logo || 'logo.png')}" class="logo" alt="" onerror="this.remove()">`;
 function renderShell() {
   $('#app').innerHTML = `<div class="shell">
@@ -1104,14 +1105,14 @@ function settingsScreen(el) {
   ${isAdmin() ? brandCard() : ''}
   ${can('forceLogout') ? '<div class="card"><h2>إنهاء جلسات المستخدمين</h2><p class="muted">يختار المسؤول من يُطلب منهم تسجيل الدخول من جديد (على كل أجهزتهم). بياناتهم غير المرفوعة تبقى محفوظة وتُرفع بعد دخولهم. يتطلب اتصالاً بالإنترنت.</p><button class="btn" id="sForce">اختيار المستخدمين…</button></div>' : ''}
   ${isAdmin() ? '<div class="card"><h2>تصفير البرنامج</h2><p class="muted">يحذف كل البيانات ويعيد البرنامج فارغاً. يطلب كلمة مرور مدير النظام مرة أخرى.</p><button class="btn d" id="sReset" style="background:#dc2626">تصفير البرنامج كاملاً</button></div>' : ''}
-  <div class="card"><h2>حول التطبيق</h2><p>${esc(brand().university || '')} — ${esc(brand().college || '')}<br><span style="white-space:pre-wrap">${esc(brand().aboutText)}</span><br>تصميم وتطوير: <b>${esc(brand().author)}</b><br><span dir="ltr">${esc(brand().authorEmail)}</span><br>${waLink()}<br>الإصدار ${esc(APP_BUILD)}</p>${(brand().people || []).filter(p => p && p.name).map(p => `<div class="muted" style="margin:3px 0">👤 ${personLine(p)}</div>`).join('')}${isAdmin() ? '<button class="btn ghost sm" id="abEdit">✏️ تعديل «حول التطبيق»</button>' : ''}${CFG.VERSION !== APP_BUILD ? '<p style="color:#dc2626;font-weight:bold">⚠ ملف config.js قديم أو ناقص (رقمه ' + esc(CFG.VERSION || '؟') + '). أعد رفع كل ملفات مجلد app إلى GitHub.</p>' : ''}</div>`;
+  <div class="card"><h2>حول التطبيق</h2><p>${esc(brand().university || '')} — ${esc(brand().college || '')}<br><span style="white-space:pre-wrap">${esc(brand().aboutText)}</span></p><div class="pbks">${allPeople().map(personBlock).join('')}</div><p class="muted">الإصدار ${esc(APP_BUILD)}</p>${isAdmin() ? '<button class="btn ghost sm" id="abEdit">✏️ تعديل «حول التطبيق»</button>' : ''}${CFG.VERSION !== APP_BUILD ? '<p style="color:#dc2626;font-weight:bold">⚠ ملف config.js قديم أو ناقص (رقمه ' + esc(CFG.VERSION || '؟') + '). أعد رفع كل ملفات مجلد app إلى GitHub.</p>' : ''}</div>`;
   if (isAdmin()) { bindBrand(); $('#sReset').onclick = resetAllModal; }
   if ($('#abEdit')) $('#abEdit').onclick = () => {
     const b = brand(); let ppl = (b.people || []).map(p => Object.assign({}, p));
     const draw = () => {
       showModal('تعديل «حول التطبيق»', `<label class="f">وصف التطبيق<textarea id="abT" rows="3">${esc(b.aboutText)}</textarea></label>
-       <div class="row"><label class="f">تصميم وتطوير (الاسم)<input id="abA" value="${esc(b.author)}"></label><label class="f">البريد<input id="abE" value="${esc(b.authorEmail)}" dir="ltr"></label><label class="f">الهاتف / واتساب<input id="abP" value="${esc(b.authorPhone)}" dir="ltr"></label></div>
-       <h4 style="margin:10px 0 4px">أشخاص إضافيون (اختياري: الاسم فقط، أو مع الصفة والبريد والهاتف)</h4>
+       <div class="row"><label class="f">تصميم وتطوير (الاسم)<input placeholder="الاسم" id="abA" value="${esc(b.author)}"></label><label class="f">البريد (اختياري)<input id="abE" value="${esc(b.authorEmail)}" dir="ltr"></label><label class="f">الهاتف / واتساب (اختياري)<input id="abP" value="${esc(b.authorPhone)}" dir="ltr"></label></div>
+       <h4 style="margin:10px 0 4px">أشخاص إضافيون — يظهر كل شخص بنفس شكل المصمم (الاسم وتحته البريد والهاتف). الاسم فقط مطلوب والباقي اختياري</h4>
        <div id="abL">${ppl.map((p, i) => `<div class="row" data-i="${i}"><input class="abn" placeholder="الاسم" value="${esc(p.name || '')}"><input class="abr" placeholder="الصفة (مثلاً: مشرف)" value="${esc(p.role || '')}"><input class="abm" dir="ltr" placeholder="البريد" value="${esc(p.email || '')}"><input class="abh" dir="ltr" placeholder="الهاتف" value="${esc(p.phone || '')}"><button type="button" class="btn ghost sm" data-del="${i}">✕</button></div>`).join('')}</div>
        <div class="row"><button type="button" class="btn ghost sm" id="abAdd">+ إضافة شخص</button></div>
        <div class="row end"><button type="button" class="btn ghost" data-close>إلغاء</button><button type="button" class="btn" id="abSave">حفظ</button></div>`, true);
