@@ -58,7 +58,7 @@ async function studentHome() {
   if (!SM.poll) SM.poll = setInterval(async () => {
     if (!sLoad() || !navigator.onLine) return;
     try { const r = await sapi('studentMe'); if (r.ok) { stuNotifyDiff(SM.data, r); const had = SM.data; SM.data = r; sCache(r); if (['notices', 'grades'].includes(SM.tab) || (had && had.notices && had.notices.length !== r.notices.length)) paintStudent(); } } catch (e) { }
-  }, 30000);
+  }, 60000);
 }
 async function saveBrandHint() { }
 const stuPos = () => new Promise(res => { const d = SM.data; if (!(d && d.attend && d.attend.geo) || !navigator.geolocation) return res({}); navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude }), () => res({}), { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }); });

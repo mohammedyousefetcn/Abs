@@ -80,11 +80,13 @@ async function api(action, payload) {
   if (!state.apiUrl) throw new Error('لم يُضبط رابط الخدمة');
   const ac = new AbortController(), to = setTimeout(() => ac.abort(), 45000);
   let r;
+  const once = !['checkin', 'scanStaff', 'studentCheckin', 'scanStudent'].includes(action);
   try {
-    r = await fetch(state.apiUrl, {
+    const go = () => fetch(state.apiUrl, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ac.signal,
       body: JSON.stringify(Object.assign({ action, token: state.token }, payload || {}))
     });
+    try { r = await go(); } catch (e0) { if (e0.name === 'AbortError' || !once || !navigator.onLine) throw e0; await new Promise(x => setTimeout(x, 1500)); r = await go(); }
   } catch (e) { throw new Error(e.name === 'AbortError' ? 'انتهت مهلة الاتصال' : 'تعذّر الاتصال بالخادم'); } finally { clearTimeout(to); }
   if (!r.ok) throw new Error('خطأ في الاتصال (' + r.status + ')');
   return r.json();
@@ -190,7 +192,7 @@ async function syncNow(force) {
   } catch (e) {
     state.error = e.message || String(e);
     await refreshPending();
-    setStatus(navigator.onLine ? 'error' : 'offline');
+    setStatus(!navigator.onLine ? 'offline' : errCount < 1 ? (state.pending ? 'pending' : 'ok') : 'error');
     errCount++; if (navigator.onLine && state.token) scheduleSync(Math.min(60000, 4000 * Math.pow(2, errCount)));
   } finally { syncing = false; }
 }
@@ -198,7 +200,7 @@ function setStatus(s) { state.status = s; emit('status'); }
 
 window.addEventListener('online', () => syncNow());
 window.addEventListener('offline', () => setStatus('offline'));
-setInterval(() => { if (state.token && navigator.onLine) syncNow(); }, 30000);
+let _tk = 0; setInterval(() => { _tk++; if (state.token && navigator.onLine && (!document.hidden || _tk % 2 === 0)) syncNow(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state.token) syncNow(); });
 window.addEventListener('focus', () => { if (state.token) syncNow(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'abs-sync') syncNow(); });

@@ -5,7 +5,7 @@ const KIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'ف�
 const SKIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'فني', head: 'رئيس قسم', rapporteur: 'مقرر قسم', affairs: 'مسؤول شؤون الطلبة', dean: 'عميد الكلية', branchhead: 'رئيس فرع', asst_sci: 'معاون العميد للشؤون العلمية', asst_adm: 'معاون العميد للشؤون الإدارية', asst_stu: 'معاون العميد لشؤون الطلبة', kiosk: 'شاشة قاعة (QR)', admin: 'مدير النظام' };
 const STAGE = { 1: 'الأولى', 2: 'الثانية', 3: 'الثالثة', 4: 'الرابعة' };
 const STATUS = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'حضر الساعة الأولى فقط', plast: 'حضر الساعة الأخيرة فقط' };
-const APP_BUILD = '2.1';
+const APP_BUILD = '2.2';
 const BSHORT = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'أول ساعة', plast: 'آخر ساعة' };
 const BADGE = { absent: 'bad', excused: 'exc', pfirst: 'part', plast: 'part' };
 const isPartial = st => st === 'pfirst' || st === 'plast';
@@ -138,7 +138,7 @@ function navItems() {
   if (can('manageSubjects')) n.push(['subjects', 'المواد الدراسية']);
   if (can('manageLeaves')) n.push(['leaves', 'الإجازات']);
   if (can('printCards')) n.push(['idcards', 'الهويات']);
-  if (can('followTeachers')) n.push(['followup', 'متابعة التدريسيين']);
+  if (can('followTeachers')) n.push(['followup', 'متابعة الكادر']);
   if (can('viewPresence')) n.push(['presence', 'المتصلون']);
   if (can('manageSchedule') || me().role === 'dean' || seesAll()) n.push(['timetable', 'الجدول الأسبوعي']);
   if (can('manageSchedule')) n.push(['rooms', 'القاعات والمختبرات']);

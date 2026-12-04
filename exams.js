@@ -165,8 +165,8 @@ function omrScreen(el) {
    <p class="muted">صمّم الورقة (عدد الأسئلة والخيارات وخانات الرقم الجامعي)، اطبعها فارغة أو مطبوعاً عليها اسم كل طالب ورقمه مظلَّلاً، ثم صحّحها بتصويرها بالكاميرا أو برفع صور السكانر. ${ex ? 'المحدد: ' + ex.qn + ' سؤال × ' + ex.choices + ' خيارات · ' + ex.idDigits + ' خانات رقم.' : ''}</p></div>
   ${ex ? `<div class="card"><h3>الطباعة</h3><div class="row"><label class="f">عدد النسخ الفارغة<input type="number" id="omN" value="30" min="1" max="500" style="width:90px"></label><button class="btn" id="omPB">طباعة نسخ فارغة</button>
     <select id="omSt"><option value="">مرحلة (للطباعة باسم الطالب)</option>${[1, 2, 3, 4].map(n => `<option value="${n}">المرحلة ${STAGE[n]}</option>`).join('')}</select><button class="btn ghost" id="omPS">طباعة لكل طالب (رقمه مظلَّل مسبقاً)</button></div></div>
-   <div class="card"><h3>التصحيح</h3><div class="row"><label class="btn ghost" style="cursor:pointer">📁 رفع صور/سكانر<input type="file" id="omF" accept="image/*" multiple hidden></label><label class="btn ghost" style="cursor:pointer">📷 تصوير بالكاميرا<input type="file" id="omC" accept="image/*" capture="environment" hidden></label>${ex.key && ex.key.length ? '' : '<span class="muted">حدّد مفتاح الإجابة أولاً</span>'}</div>
-    <p class="muted">ضع الورقة كاملة داخل الصورة مع ظهور المربعات السوداء الأربعة في الزوايا. الصور فقط (JPG/PNG)؛ حوّل PDF إلى صور من السكانر.</p><div id="omR"></div></div>` : ''}`;
+   <div class="card"><h3>التصحيح</h3><div class="row"><label class="btn ghost" style="cursor:pointer">📁 رفع صور/سكانر<input type="file" id="omF" accept="image/*" multiple hidden></label><label class="btn ghost" style="cursor:pointer">📷 تصوير بالكاميرا<input type="file" id="omC" accept="image/*" capture="environment" hidden></label><button class="btn" id="omW">🖨 ربط مجلد السكانر (تصحيح تلقائي)</button><span class="muted" id="omWs"></span>${ex.key && ex.key.length ? '' : '<span class="muted">حدّد مفتاح الإجابة أولاً</span>'}</div>
+    <p class="muted">السكانر المربوط بالحاسبة: اضبط برنامج السكانر ليحفظ الصور (JPG أو PNG) في مجلد، ثم اضغط «ربط مجلد السكانر» واختر ذلك المجلد؛ كل ورقة تُمسح تُصحَّح تلقائياً فور ظهورها (يلزم Chrome أو Edge على الحاسبة). ضع الورقة كاملة داخل الصورة مع ظهور المربعات السوداء الأربعة في الزوايا. الصور فقط (JPG/PNG)؛ حوّل PDF إلى صور من السكانر.</p><div id="omR"></div></div>` : ''}`;
   $('#omS').onchange = e => { OM.sel = e.target.value; OM.results = []; omrScreen(el); };
   const subName = id => (get('subjects', id) || {}).name || '';
   const form = rec => openForm({
@@ -206,6 +206,26 @@ function omrScreen(el) {
     OM.results = OM.results || []; const box = $('#omR'); box.innerHTML = '<p class="muted">جارٍ التصحيح…</p>';
     for (const f of files) { try { const r = await omrReadFile(f, ex); OM.results.push(Object.assign(omrScore(ex, r), { file: f.name, id: r.id, note: '' })); } catch (e) { OM.results.push({ file: f.name, error: e.message, id: '', note: '' }); } }
     showResults(); 
+  };
+  if ($('#omW')) $('#omW').onclick = async () => {
+    if (OM.watching) { OM.watching = false; $('#omW').textContent = '🖨 ربط مجلد السكانر (تصحيح تلقائي)'; $('#omWs').textContent = 'أُوقف الربط'; return; }
+    if (!window.showDirectoryPicker) return toast('المتصفح لا يدعم ربط المجلد. استعمل Chrome أو Edge على الحاسبة، أو ارفع الصور يدوياً', true);
+    if (!(ex.key || []).some(Boolean)) return toast('حدّد مفتاح الإجابة أولاً', true);
+    let dir; try { dir = await window.showDirectoryPicker({ mode: 'read' }); } catch (e) { return; }
+    const seen = new Set(), isImg = n => /\.(jpe?g|png|bmp|webp)$/i.test(n), key = f => f.name + '|' + f.lastModified + '|' + f.size;
+    const all = confirm('تصحيح الصور الموجودة حالياً في المجلد أيضاً؟\nموافق = نعم، إلغاء = الصور الجديدة فقط');
+    if (!all) for await (const [n, h] of dir.entries()) if (h.kind === 'file' && isImg(n)) seen.add(key(await h.getFile()));
+    OM.watching = true; $('#omW').textContent = '⏹ إيقاف الربط'; let n = 0;
+    while (OM.watching && document.body.contains($('#omW'))) {
+      try {
+        const fresh = []; for await (const [nm, h] of dir.entries()) { if (h.kind !== 'file') continue; if (!isImg(nm)) { if (/\.tiff?$/i.test(nm) && !seen.has('t' + nm)) { seen.add('t' + nm); toast('ملف TIFF لا يُقرأ: اضبط السكانر على JPG أو PNG', true); } continue; } const f = await h.getFile(); if (!seen.has(key(f)) && Date.now() - f.lastModified > 1200) { seen.add(key(f)); fresh.push(f); } }
+        fresh.sort((a, b) => a.lastModified - b.lastModified);
+        if (fresh.length) { await run(fresh); n += fresh.length; }
+        const s = $('#omWs'); if (s) s.textContent = 'الربط يعمل — صُحّحت ' + n + ' ورقة';
+      } catch (e) { const s = $('#omWs'); if (s) s.textContent = 'خطأ في قراءة المجلد: ' + e.message; }
+      await new Promise(r => setTimeout(r, 2000));
+    }
+    OM.watching = false;
   };
   $('#omF').onchange = e => run([...e.target.files]); $('#omC').onchange = e => run([...e.target.files]);
   const stuOfId = id => { const t = String(id || '').replace(/^0+/, ''); return t ? live('students').find(s => String(s.studentNo || '').replace(/\D/g, '').replace(/^0+/, '') === t) : null; };

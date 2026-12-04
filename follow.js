@@ -43,15 +43,24 @@ function presenceScreen(el, noLoad) {
   PR.timer = setInterval(() => { if (route !== 'presence' || !document.body.contains(el)) return clearInterval(PR.timer); presenceLoad(el); }, 30000);
 }
 
-/* ---------- متابعة التدريسيين ---------- */
-const FU = { dept: '', q: '', idle: '', sort: 'name' };
+/* ---------- متابعة الكادر (كل الأنواع) ---------- */
+const FU = { dept: '', q: '', idle: '', sort: 'name', type: '' };
+const fuTypeOf = p => p.u ? (p.u.role === 'teacher' ? (KIND[((p.ts[0] || {}).kind) || 'teacher'] || 'تدريسي') : (ROLE[p.u.role] || '')) : (KIND[(p.ts[0] || {}).kind || 'teacher'] || 'تدريسي');
 function followData() {
-  const subs = live('subjects'), sess = live('sessions'), t0 = today();
+  const subs = live('subjects'), sess = live('sessions'), t0 = today(), cks = live('checkins');
   const dayDiff = d => Math.round((new Date(t0) - new Date(d)) / 864e5);
-  const pres = {}; PR.rows.forEach(u => { if (u.teacherId) pres[u.teacherId] = u; });
-  const list = live('teachers').filter(t => (t.kind || 'teacher') !== 'tech' && (!FU.dept || t.deptId === FU.dept) && (!FU.q || t.name.includes(FU.q))).map(t => {
+  const pres = {}; PR.rows.forEach(u => { pres[u.id] = u; if (u.teacherId) pres['t:' + u.teacherId] = u; });
+  const inScope = d => seesAll() || !d || myDepts().includes(d);
+  const people = [], used = new Set();
+  live('users').filter(u => u.role !== 'admin' && u.role !== 'kiosk').forEach(u => {
+    const ids = (u.teacherIds || []).concat(u.teacherId ? [u.teacherId] : []).filter((x, i, a) => a.indexOf(x) === i), ts = ids.map(i => get('teachers', i)).filter(Boolean);
+    ids.forEach(i => used.add(i)); const d = u.deptId || (ts[0] || {}).deptId || '';
+    if (inScope(d)) people.push({ u, ts, deptId: d, key: u.id, name: u.name });
+  });
+  live('teachers').filter(t => !used.has(t.id) && inScope(t.deptId)).forEach(t => people.push({ u: null, ts: [t], deptId: t.deptId, key: t.id, name: t.name }));
+  let list = people.filter(p => (!FU.dept || p.deptId === FU.dept) && (!FU.q || p.name.includes(FU.q)) && (!FU.type || fuTypeOf(p) === FU.type)).map(p => {
     const mine = [];
-    subs.forEach(s => ['theory', 'lab'].forEach(ty => { if (staffOf(s, ty)[0] === t.id && planOf(s, ty) > 0) mine.push({ s, ty, plan: planOf(s, ty) }); }));
+    subs.forEach(s => ['theory', 'lab'].forEach(ty => { const st0 = staffOf(s, ty)[0]; if (p.ts.some(t => t.id === st0) && planOf(s, ty) > 0) mine.push({ s, ty, plan: planOf(s, ty) }); }));
     let rec = 0, plan = 0, ab = 0, st = 0, last = '';
     mine.forEach(m => {
       const ss = sess.filter(x => x.subjectId === m.s.id && (x.type || 'theory') === m.ty);
@@ -60,38 +69,43 @@ function followData() {
       m.last = ss.reduce((d, x) => x.date > d ? x.date : d, '');
       rec += m.rec; plan += m.tot; ab += m.ab; st += m.st; if (m.last > last) last = m.last;
     });
-    const u = pres[t.id];
-    return { t, mine, rec, plan, prog: plan ? rec / plan * 100 : 0, rate: st ? ab / st * 100 : 0, last, idle: last ? dayDiff(last) : null, u };
-  }).filter(r => r.mine.length);
+    const my = p.u ? cks.filter(c => c.userId === p.u.id && c.kind !== 'out') : [], lastCk = my.reduce((d, c) => c.date > d ? c.date : d, ''), ckDays = new Set(my.filter(c => c.date >= addDays(t0, -30)).map(c => c.date)).size;
+    const act = last || lastCk;
+    return { p, t: { id: p.key, name: p.name, deptId: p.deptId }, type: fuTypeOf(p), mine, rec, plan, prog: plan ? rec / plan * 100 : 0, rate: st ? ab / st * 100 : 0, last, lastCk, ckDays, idle: act ? dayDiff(act) : null, u: p.u ? pres[p.u.id] : (p.ts[0] ? pres['t:' + p.ts[0].id] : null) };
+  });
   const f = FU.idle ? list.filter(r => r.idle == null || r.idle >= +FU.idle) : list;
   const srt = { name: (a, b) => byName(a.t, b.t), prog: (a, b) => a.prog - b.prog, idle: (a, b) => (b.idle == null ? 1e9 : b.idle) - (a.idle == null ? 1e9 : a.idle), rate: (a, b) => b.rate - a.rate }[FU.sort];
   return f.sort(srt);
 }
 function followScreen(el, noLoad) {
-  const rows = followData();
-  const avg = rows.length ? rows.reduce((n, r) => n + r.prog, 0) / rows.length : 0;
+  const rows = followData(), withLec = rows.filter(r => r.mine.length);
+  const avg = withLec.length ? withLec.reduce((n, r) => n + r.prog, 0) / withLec.length : 0;
   const stale = rows.filter(r => r.idle == null || r.idle >= 7).length;
-  el.innerHTML = `<div class="card"><h2>متابعة التدريسيين</h2><p class="muted">مقارنة المحاضرات المسجَّلة بالمخطط لها لكل تدريسي (النظري والعملي)، وآخر تسجيل، ونسبة الغياب في مواده، وحالة اتصاله. النسبة = المسجَّل ÷ (المخطط × عدد الشعب).</p>
-   <div class="grid kpis"><div class="kpi"><b>${rows.length}</b><span>تدريسي</span></div><div class="kpi"><b>${avg.toFixed(0)}%</b><span>متوسط إنجاز المحاضرات</span></div><div class="kpi"><b>${stale}</b><span>لم يسجّلوا منذ 7 أيام أو أكثر</span></div><div class="kpi"><b>${rows.filter(r => r.u && r.u.online).length}</b><span>متصلون الآن</span></div></div>
-   <div class="filters">${seesAll() ? `<select id="fuD"><option value="">كل الأقسام</option>${live('departments').sort(byName).map(d => `<option value="${d.id}"${d.id === FU.dept ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select>` : ''}
+  const types = [...new Set([...live('users').filter(u => u.role !== 'admin' && u.role !== 'kiosk').map(u => fuTypeOf({ u, ts: ((u.teacherIds || []).concat(u.teacherId ? [u.teacherId] : [])).map(i => get('teachers', i)).filter(Boolean) })), ...live('teachers').map(t => KIND[t.kind || 'teacher'])])].filter(Boolean);
+  el.innerHTML = `<div class="card"><h2>متابعة الكادر</h2><p class="muted">كل أنواع الكادر (تدريسي، مسؤول مختبر، فني، رئيس قسم، موظفون…). لمن لديه محاضرات: المسجَّل مقابل المخطط ونسبة الغياب؛ ولمن يسجّل حضوره: آخر حضور وأيام الحضور في آخر 30 يوماً؛ مع حالة الاتصال.</p>
+   <div class="grid kpis"><div class="kpi"><b>${rows.length}</b><span>من الكادر</span></div><div class="kpi"><b>${avg.toFixed(0)}%</b><span>متوسط إنجاز المحاضرات</span></div><div class="kpi"><b>${stale}</b><span>بلا نشاط منذ 7 أيام أو أكثر</span></div><div class="kpi"><b>${rows.filter(r => r.u && r.u.online).length}</b><span>متصلون الآن</span></div></div>
+   <div class="filters"><select id="fuT"><option value="">كل أنواع الكادر</option>${types.map(k => `<option value="${esc(k)}"${k === FU.type ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select>
+   ${seesAll() ? `<select id="fuD"><option value="">كل الأقسام</option>${live('departments').sort(byName).map(d => `<option value="${d.id}"${d.id === FU.dept ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select>` : ''}
    <input type="search" id="fuQ" placeholder="بحث بالاسم…" value="${esc(FU.q)}">
-   <select id="fuI">${[['', 'كل التدريسيين'], ['3', 'لم يسجّل منذ 3 أيام+'], ['7', 'لم يسجّل منذ 7 أيام+'], ['14', 'لم يسجّل منذ 14 يوماً+']].map(([k, l]) => `<option value="${k}"${k === FU.idle ? ' selected' : ''}>${l}</option>`).join('')}</select>
+   <select id="fuI">${[['', 'الجميع'], ['3', 'بلا نشاط منذ 3 أيام+'], ['7', 'بلا نشاط منذ 7 أيام+'], ['14', 'بلا نشاط منذ 14 يوماً+']].map(([k, l]) => `<option value="${k}"${k === FU.idle ? ' selected' : ''}>${l}</option>`).join('')}</select>
    <select id="fuS">${[['name', 'ترتيب: الاسم'], ['prog', 'الأقل إنجازاً'], ['idle', 'الأطول انقطاعاً'], ['rate', 'الأعلى غياباً']].map(([k, l]) => `<option value="${k}"${k === FU.sort ? ' selected' : ''}>${l}</option>`).join('')}</select>
    ${can('exportData') ? '<button class="btn ghost" id="fuX">تصدير CSV</button>' : ''}<button class="btn ghost" id="fuP">طباعة</button></div></div>
-  <div class="card" style="padding:0"><div class="tblwrap"><table><thead><tr><th>التدريسي</th><th>القسم</th><th>المواد</th><th>المسجَّل / المخطط</th><th>الإنجاز</th><th>آخر تسجيل</th><th>نسبة الغياب</th><th>الاتصال</th></tr></thead><tbody>
-   ${rows.map(r => { const s = r.u ? pStatus(r.u) : null; return `<tr class="click" data-t="${r.t.id}"><td>${esc(r.t.name)}</td><td>${esc(deptName(r.t.deptId))}</td><td>${r.mine.length}</td><td>${r.rec} / ${r.plan}</td><td><div style="background:#e2e8f0;border-radius:99px;height:8px;min-width:70px"><div style="width:${Math.min(100, r.prog).toFixed(0)}%;height:8px;border-radius:99px;background:${r.prog >= 70 ? '#16a34a' : r.prog >= 40 ? '#d97706' : '#dc2626'}"></div></div><small>${r.prog.toFixed(0)}%</small></td><td>${r.last ? esc(r.last) + '<br><small class="muted">منذ ' + r.idle + ' يوم</small>' : '<span class="muted">لم يسجّل</span>'}</td><td>${r.rate.toFixed(1)}%</td><td>${s ? `<span class="badge ${s[2]}">${s[1]}</span>` : '<span class="muted">بلا حساب</span>'}</td></tr>`; }).join('') || '<tr><td colspan="8" class="empty">لا توجد بيانات</td></tr>'}</tbody></table></div></div>`;
+  <div class="card" style="padding:0"><div class="tblwrap"><table><thead><tr><th>الاسم</th><th>النوع</th><th>القسم</th><th>المواد</th><th>المسجَّل / المخطط</th><th>الإنجاز</th><th>آخر تسجيل محاضرة</th><th>نسبة الغياب</th><th>آخر حضور / أيام (30)</th><th>الاتصال</th></tr></thead><tbody>
+   ${rows.map(r => { const s = r.u ? pStatus(r.u) : null, has = r.mine.length; return `<tr class="click" data-t="${esc(r.t.id)}"><td>${esc(r.t.name)}</td><td>${esc(r.type)}</td><td>${esc(deptName(r.t.deptId))}</td><td>${has || '—'}</td><td>${has ? r.rec + ' / ' + r.plan : '—'}</td><td>${has ? `<div style="background:#e2e8f0;border-radius:99px;height:8px;min-width:70px"><div style="width:${Math.min(100, r.prog).toFixed(0)}%;height:8px;border-radius:99px;background:${r.prog >= 70 ? '#16a34a' : r.prog >= 40 ? '#d97706' : '#dc2626'}"></div></div><small>${r.prog.toFixed(0)}%</small>` : '—'}</td><td>${r.last || '—'}</td><td>${has ? r.rate.toFixed(1) + '%' : '—'}</td><td>${r.lastCk ? esc(r.lastCk) + ' · ' + r.ckDays : '—'}</td><td>${s ? `<span class="badge ${s[2]}">${s[1]}</span>` : '—'}</td></tr>`; }).join('') || '<tr><td colspan="10" class="empty">لا توجد بيانات</td></tr>'}</tbody></table></div></div>`;
   const rr = () => followScreen(el, true);
+  $('#fuT').onchange = e => { FU.type = e.target.value; rr(); };
   if ($('#fuD')) $('#fuD').onchange = e => { FU.dept = e.target.value; rr(); };
   $('#fuQ').oninput = e => { FU.q = e.target.value; const p = e.target.selectionStart; rr(); const x = $('#fuQ'); x.focus(); x.setSelectionRange(p, p); };
   $('#fuI').onchange = e => { FU.idle = e.target.value; rr(); };
   $('#fuS').onchange = e => { FU.sort = e.target.value; rr(); };
   el.querySelectorAll('tr[data-t]').forEach(tr => tr.onclick = () => {
-    const r = rows.find(x => x.t.id === tr.dataset.t);
+    const r = rows.find(x => x.t.id === tr.dataset.t); if (!r) return;
+    if (!r.mine.length) { if (r.p.u && typeof openPresenceLog === 'function') openPresenceLog('staff', r.p.u.id); return; }
     listModal(r.t.name, ['المادة', 'النوع', 'المرحلة', 'المسجَّل', 'المخطط', 'آخر تسجيل', 'غياب %'], r.mine.map(m => [esc(m.s.name), TYPE[m.ty], STAGE[m.s.stage] || '', m.rec, m.tot, m.last || '—', (m.st ? m.ab / m.st * 100 : 0).toFixed(1) + '%']));
   });
-  const head = ['التدريسي', 'القسم', 'عدد المواد', 'المسجَّل', 'المخطط', 'الإنجاز %', 'آخر تسجيل', 'أيام منذ آخر تسجيل', 'نسبة الغياب %'];
-  const tbl = rows.map(r => [r.t.name, deptName(r.t.deptId), r.mine.length, r.rec, r.plan, r.prog.toFixed(0), r.last || '', r.idle == null ? '' : r.idle, r.rate.toFixed(1)]);
-  if ($('#fuX')) $('#fuX').onclick = () => downloadCsv('متابعة-التدريسيين-' + today() + '.csv', [head].concat(tbl));
-  $('#fuP').onclick = () => printHtml('متابعة التدريسيين', `<h2>متابعة التدريسيين — ${today()}</h2><table border="1" cellpadding="4" style="border-collapse:collapse;width:100%"><tr>${head.map(h => '<th>' + h + '</th>').join('')}</tr>${tbl.map(r => '<tr>' + r.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('')}</table>`);
+  const head = ['الاسم', 'النوع', 'القسم', 'عدد المواد', 'المسجَّل', 'المخطط', 'الإنجاز %', 'آخر تسجيل محاضرة', 'آخر حضور', 'أيام الحضور (30)', 'أيام منذ آخر نشاط', 'نسبة الغياب %'];
+  const tbl = rows.map(r => [r.t.name, r.type, deptName(r.t.deptId), r.mine.length, r.rec, r.plan, r.mine.length ? r.prog.toFixed(0) : '', r.last || '', r.lastCk || '', r.ckDays, r.idle == null ? '' : r.idle, r.mine.length ? r.rate.toFixed(1) : '']);
+  if ($('#fuX')) $('#fuX').onclick = () => downloadCsv('متابعة-الكادر-' + today() + '.csv', [head].concat(tbl));
+  $('#fuP').onclick = () => printHtml('متابعة الكادر', `${typeof formHead === 'function' ? formHead('متابعة الكادر', today() + (FU.type ? ' — ' + FU.type : '')) : '<h2>متابعة الكادر</h2>'}<table><tr>${head.map(h => '<th>' + h + '</th>').join('')}</tr>${tbl.map(r => '<tr>' + r.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('')}</table>`);
   if (!noLoad && can('viewPresence') && navigator.onLine && !PR.rows.length) api('presence').then(r => { if (r.ok) { PR.rows = r.users || []; PR.now = r.now; PR.at = Date.now(); if (route === 'followup') followScreen(el, true); } }).catch(() => { });
 }

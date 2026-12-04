@@ -1,4 +1,4 @@
-const CACHE = 'absence-v31';
+const CACHE = 'absence-v32';
 const FILES = ['./', 'index.html', 'styles.css', 'config.js', 'core.js', 'app.js', 'cards.js', 'follow.js', 'sched.js', 'scan.js', 'student.js', 'presence.js', 'notify.js', 'exams.js', 'vendor/qrcode.js', 'vendor/jsqr.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'icon-maskable-192.png', 'icon-maskable-512.png', 'logo.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
