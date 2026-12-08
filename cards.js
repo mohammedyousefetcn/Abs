@@ -17,7 +17,9 @@ function code128Svg(text, h) {
 }
 
 const CARD_DEF = { color: '', text: '#0f172a', style: 'band', showLogo: true, showUniv: true, showCollege: true, showDept: true, showStage: true, showSection: true, showNo: true, showPhoto: true, showBarcode: true, codeSource: 'card', year: '', title: 'هوية طالب', backTitle: 'تعليمات', backText: 'هذه البطاقة شخصية ولا يجوز استعمالها من قبل الغير.\nعند فقدانها يُرجى مراجعة شعبة شؤون الطلبة.', footer: '', radius: 3, font: '', parts: {} };
-const cardDesign = () => Object.assign({}, CARD_DEF, get('settings', 'card') || {});
+/** تصميم الهوية: العام، أو الخاص بكلية إن وُجد (settings id = card_<collegeId>) */
+const cardDesign = cid => { const o = cid && get('settings', 'card_' + cid); return Object.assign({}, CARD_DEF, get('settings', 'card') || {}, o && !o.deleted ? o : {}); };
+const cardDesignFor = st => cardDesign(stCollege(st));
 /* الرمز المطبوع (الباركود) = الرقم الجامعي دائماً. أما رقم RFID فيُقرأ من البطاقة نفسها ويبقى في حقل رقم البطاقة */
 const printCode = (st, d) => String(st.studentNo || st.cardNo || '').trim();
 
@@ -36,7 +38,9 @@ function ps(d, part, base) {
   return (base || '') + o.join(';');
 }
 function cardFace(st, d, side) {
-  const b = brand(), col = d.color || b.color, tx = d.text;
+  if (d._auto) d = Object.assign({}, cardDesignFor(st));
+  const cl = get('colleges', stCollege(st)) || {};
+  const b = Object.assign({}, brand(), cl.name && d.showCollege ? { college: cl.name } : {}, cl.logo ? { logo: cl.logo } : {}), col = d.color || b.color, tx = d.text;
   const logo = d.showLogo ? `<img class="kcl" src="${esc(b.logo || 'logo.png')}" alt="">` : '';
   const R = `border-radius:${Number(d.radius) || 0}mm`;
   const cardS = ps(d, 'card', `${R};border-color:${col};color:${tx};` + (d.font ? `font-family:${d.font},Tahoma,sans-serif;` : ''));
@@ -97,13 +101,13 @@ async function nfcEncode(st, d) {
     await new Promise((res, rej) => { const to = setTimeout(() => rej(new Error('انتهت المهلة')), 20000); r.onreading = ev => { clearTimeout(to); const sn = String(ev.serialNumber || '').replace(/:/g, '').toUpperCase(); (async () => { if (sn) await saveRecs('students', [Object.assign({}, st, { cardNo: sn })]); toast('تم ربط البطاقة بـ ' + st.name); res(); })(); }; });
   } catch (e) { toast('تعذّرت الكتابة: ' + (e && e.message || e), true); }
 }
-let cv = { dept: '', stage: '', section: '', q: '', off: new Set(), sides: 'both', limit: 100 };
+let cv = { college: '', dept: '', stage: '', section: '', q: '', off: new Set(), sides: 'both', limit: 100 };
 function cardStudents() {
   const u = me();
-  return live('students').filter(s => (isAdmin() || myDepts().includes(s.deptId)) && (!cv.dept || s.deptId === cv.dept) && (!cv.stage || String(s.stage) === cv.stage) && (!cv.section || s.section === cv.section) && qm(s.name + ' ' + (s.studentNo || '') + ' ' + (s.cardNo || ''), cv.q)).sort((a, b) => (a.stage - b.stage) || byName(a, b));
+  return live('students').filter(s => (isAdmin() || myDepts().includes(s.deptId)) && (!cv.college || stCollege(s) === cv.college) && (!cv.dept || s.deptId === cv.dept) && (!cv.stage || String(s.stage) === cv.stage) && (!cv.section || s.section === cv.section) && qm(s.name + ' ' + (s.studentNo || '') + ' ' + (s.cardNo || ''), cv.q)).sort((a, b) => (a.stage - b.stage) || byName(a, b));
 }
 function idcardsScreen(el) {
-  const d = cardDesign(), admin = isAdmin();
+  const d = cardDesign(cv.college), admin = isAdmin();
   const list = cardStudents(), chosen = list.filter(s => !cv.off.has(s.id));
   const sample = chosen[0] || list[0] || { name: 'اسم الطالب الثلاثي', stage: 2, section: 'A', studentNo: '20260001', cardNo: '1234567890', deptId: '' };
   const sections = [...new Set(live('students').map(s => s.section).filter(Boolean))].sort();
@@ -111,7 +115,7 @@ function idcardsScreen(el) {
   const chk = (k, l) => `<label class="inl"><input type="checkbox" data-d="${k}"${d[k] ? ' checked' : ''}${dis}> ${l}</label>`;
   const inp = (k, l, t) => `<label class="f">${l}<input data-d="${k}" type="${t || 'text'}" value="${esc(d[k])}"${dis}></label>`;
   el.innerHTML = `<style>${CARD_CSS.replace(/\.ksheet\{[^}]*\}/, '')}.cprev{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin:10px 0}.cprev .cd{box-shadow:0 1px 6px #0003}.inl{display:inline-flex;gap:4px;align-items:center;margin:2px 8px 2px 0}</style>
-  <div class="card"><h2>🪪 تصميم الهوية</h2>${admin ? '' : '<p class="muted">يضبط مدير النظام التصميم الموحّد. يمكنك الطباعة به من الأسفل.</p>'}
+  <div class="card"><h2>🪪 تصميم الهوية</h2>${admin && live('colleges').length ? `<div class="row"><label class="f">تصميم خاص بكلية<select id="cvCol"><option value="">التصميم العام (يُستعمل لكل كلية ليس لها تصميم خاص)</option>${live('colleges').sort(byName).map(c => `<option value="${c.id}"${c.id === cv.college ? ' selected' : ''}>${esc(c.name)}${get('settings', 'card_' + c.id) ? ' ✔' : ''}</option>`).join('')}</select></label></div>` : ''}${admin ? '' : '<p class="muted">يضبط مدير النظام التصميم الموحّد. يمكنك الطباعة به من الأسفل.</p>'}
    <p class="muted" id="cpHint">💡 انقر على أي جزء في المعاينة (الترويسة، الاسم، الباركود، النص…) لتغيير لونه وخطه وحجمه. وانقر على مربع الصورة لرفع صورة الطالب.</p><div class="cprev" id="cpv">${cardFace(sample, d, 'front')}${cardFace(sample, d, 'back')}</div>
    <div class="row">${inp('title', 'عنوان البطاقة')}${inp('year', 'العام الدراسي (مثال 2026-2027)')}${inp('footer', 'نص أسفل الظهر (اتركه فارغاً لاسم الجامعة والكلية)')}</div>
    <div class="row"><label class="f">الخط العام للبطاقة<select data-d="font"${dis}>${CARD_FONTS.map(f => `<option value="${esc(f[0])}"${(d.font || '') === f[0] ? ' selected' : ''}>${f[1]}</option>`).join('')}</select></label></div>
@@ -155,9 +159,10 @@ function idcardsScreen(el) {
   el.querySelector('#cpHint') && (el.querySelector('#cpHint').onclick = null);
   const curD = () => Object.assign({}, d, el._d || {}, { parts });
   if (admin) {
-    $('#cdSave').onclick = async () => { await saveRec('settings', Object.assign({ id: 'card', deleted: false }, get('settings', 'card'), curD())); toast('تم حفظ تصميم الهوية'); };
-    $('#cdDef').onclick = async () => { if (!confirm('استرجاع التصميم الافتراضي؟')) return; await saveRec('settings', Object.assign({ id: 'card', deleted: false }, CARD_DEF)); toast('تم'); rerender(); };
+    $('#cdSave').onclick = async () => { const sid = cv.college ? 'card_' + cv.college : 'card'; await saveRec('settings', Object.assign({ id: sid, deleted: false }, get('settings', sid), curD(), { id: sid, deleted: false })); toast('تم حفظ تصميم الهوية'); };
+    $('#cdDef').onclick = async () => { if (!confirm('استرجاع التصميم الافتراضي؟')) return; const sid = cv.college ? 'card_' + cv.college : 'card'; await saveRec('settings', Object.assign({}, CARD_DEF, { id: sid, deleted: !!cv.college })); toast('تم'); rerender(); };
   }
+  if ($('#cvCol')) $('#cvCol').onchange = e => { cv.college = e.target.value; cv.dept = ''; cv.off = new Set(); rerender(); };
   if ($('#cvD')) $('#cvD').onchange = e => { cv.dept = e.target.value; cv.off = new Set(); rerender(); };
   $('#cvS').onchange = e => { cv.stage = e.target.value; cv.off = new Set(); rerender(); };
   $('#cvC').onchange = e => { cv.section = e.target.value; cv.off = new Set(); rerender(); };
@@ -167,15 +172,16 @@ function idcardsScreen(el) {
   $('#cvNone').onclick = () => { cv.off = new Set(list.map(s => s.id)); rerender(); };
   if ($('#cvMore')) $('#cvMore').onclick = () => { cv.limit += 200; rerender(); };
   el.querySelectorAll('[data-s]').forEach(c => c.onchange = () => { c.checked ? cv.off.delete(c.dataset.s) : cv.off.add(c.dataset.s); rerender(); });
+  const printD = () => cv.college ? curD() : Object.assign({}, curD(), { _auto: true });
   const noCode = chosen.filter(s => !printCode(s, curD())).length;
   const warn = () => !noCode || confirm(noCode + ' طالب بلا رقم بطاقة ولا رقم جامعي (سيُطبع بلا باركود). متابعة؟');
-  $('#cvCr80').onclick = () => { if (warn()) printHtml('هويات الطلبة (طابعة بطاقات)', cardsBodyCR80(chosen, curD(), cv.sides), '@page{size:85.6mm 54mm;margin:0}'); };
+  $('#cvCr80').onclick = () => { if (warn()) printHtml('هويات الطلبة (طابعة بطاقات)', cardsBodyCR80(chosen, printD(), cv.sides), '@page{size:85.6mm 54mm;margin:0}'); };
   $('#cvEnc').onclick = () => downloadCsv('ترميز-RFID-' + today() + '.csv', [['الرقم الجامعي (يُكتب على الشريحة)', 'الاسم', 'رقم الشريحة الحالي', 'المرحلة', 'الشعبة']].concat(chosen.map(s => [printCode(s, curD()), s.name, s.cardNo || '', STAGE[s.stage] || '', s.section || ''])));
   $('#cvNfc').onclick = () => showModal('كتابة على بطاقة NFC', `<p class="muted">اختر الطالب ثم قرّب بطاقة NFC من ظهر الهاتف (Chrome على أندرويد). يُكتب الرقم الجامعي ثم تُربط الشريحة بالطالب.</p><div class="tblwrap"><table><tbody>${chosen.slice(0, 200).map(s => `<tr><td>${esc(s.name)}</td><td>${esc(s.studentNo || '')}</td><td>${s.cardNo ? '📇' : ''}</td><td><button class="btn sm" data-enc="${s.id}">كتابة</button></td></tr>`).join('')}</tbody></table></div><div class="row end"><button class="btn ghost" data-close>إغلاق</button></div>`, true), document.querySelectorAll('#modalRoot [data-enc]').forEach(b => b.onclick = () => nfcEncode(get('students', b.dataset.enc), curD()));
-  $('#cvPrint').onclick = () => { if (warn()) printHtml('هويات الطلبة', cardsBody(chosen, curD(), cv.sides)); };
+  $('#cvPrint').onclick = () => { if (warn()) printHtml('هويات الطلبة', cardsBody(chosen, printD(), cv.sides)); };
   $('#cvHtml').onclick = () => {
     if (!warn()) return;
-    const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>هويات الطلبة</title></head><body><div class="noprint" style="padding:8px;text-align:center"><button onclick="print()" style="font-size:16px;padding:6px 18px">طباعة / حفظ PDF</button></div>${cardsBody(chosen, curD(), cv.sides)}</body></html>`;
+    const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>هويات الطلبة</title></head><body><div class="noprint" style="padding:8px;text-align:center"><button onclick="print()" style="font-size:16px;padding:6px 18px">طباعة / حفظ PDF</button></div>${cardsBody(chosen, printD(), cv.sides)}</body></html>`;
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' })); a.download = 'هويات-الطلبة-' + today() + '.html'; document.body.appendChild(a); a.click(); a.remove();
   };
   if ($('#cvCsv')) $('#cvCsv').onclick = () => downloadCsv('هويات-' + today() + '.csv', [['الاسم', 'المرحلة', 'الشعبة', 'الرقم الجامعي', 'رقم البطاقة', 'الرمز المطبوع', 'القسم']].concat(chosen.map(s => [s.name, STAGE[s.stage] || '', s.section || '', s.studentNo || '', s.cardNo || '', printCode(s, curD()), deptName(s.deptId)])));

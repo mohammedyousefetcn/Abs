@@ -5,14 +5,14 @@ const KIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'ف�
 const SKIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'فني', head: 'رئيس قسم', rapporteur: 'مقرر قسم', affairs: 'مسؤول شؤون الطلبة', dean: 'عميد الكلية', branchhead: 'رئيس فرع', asst_sci: 'معاون العميد للشؤون العلمية', asst_adm: 'معاون العميد للشؤون الإدارية', asst_stu: 'معاون العميد لشؤون الطلبة', kiosk: 'شاشة قاعة (QR)', admin: 'مدير النظام' };
 const STAGE = { 1: 'الأولى', 2: 'الثانية', 3: 'الثالثة', 4: 'الرابعة' };
 const STATUS = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'حضر الساعة الأولى فقط', plast: 'حضر الساعة الأخيرة فقط' };
-const APP_BUILD = '2.6';
+const APP_BUILD = '2.7';
 const BSHORT = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'أول ساعة', plast: 'آخر ساعة' };
 const BADGE = { absent: 'bad', excused: 'exc', pfirst: 'part', plast: 'part' };
 const isPartial = st => st === 'pfirst' || st === 'plast';
 const CFG = window.APP_CONFIG || {};
 const ACTIONS = [['manageNotices', 'إصدار التبليغات للطلبة والكادر'], ['manageExams', 'اللجان الامتحانية والببل شيت'], ['manageGrades', 'إدخال الدرجات'], ['scanStaff', 'مسح هويات الكوادر وتسجيل حضورهم'], ['editLayout', 'تحرير ترتيب الواجهة (سحب وإفلات)'], ['manageStudents', 'إدارة الطلبة (إضافة / تعديل / حذف)'], ['manageTeachers', 'إدارة التدريسيين ومسؤولي المختبرات'], ['manageSubjects', 'إدارة المواد وتخصيصها'],
-  ['recordAttendance', 'تسجيل الغياب'], ['editAttendance', 'تعديل حضور محاضرة مسجّلة سابقاً'], ['deleteAttendance', 'حذف محاضرة مسجّلة'], ['viewAudit', 'عرض سجل التعديلات'], ['manageLeaves', 'إدخال الإجازات (لطالب أو مرحلة أو قسم لفترة من تاريخ إلى تاريخ)'], ['manageBranches', 'إدارة فروع القسم (إضافة / تعديل / حذف)'], ['viewReports', 'عرض التقارير ولوحة المتابعة'], ['exportData', 'تصدير البيانات'], ['importData', 'استيراد البيانات'], ['printCards', 'تصميم وطباعة هويات الطلبة'], ['forceLogout', 'إنهاء جلسات المستخدمين (إجبارهم على تسجيل الدخول من جديد)'], ['viewPresence', 'عرض المتصلين وحالة دخول المستخدمين'], ['followTeachers', 'صفحة متابعة التدريسيين'], ['manageSchedule', 'إدارة الجدول الأسبوعي والقاعات'], ['approveRequests', 'الموافقة على طلبات الإجازة والتعويض'], ['manageTickets', 'متابعة بلاغات الأعطال والصيانة'], ['viewCheckins', 'عرض حضور الكوادر والمحاضرات الفائتة'], ['manageCheckin', 'إعداد حضور الكوادر (تفعيل / إلغاء / الشروط)'], ['showGate', 'عرض شاشة الرمز المتغيّر للحضور'], ['manageStudentApp', 'إعداد تطبيق الطالب ورموز التفعيل']];
-const ALL_ON = Object.fromEntries(ACTIONS.map(a => [a[0], !['forceLogout','viewPresence','followTeachers','manageCheckin','showGate','manageStudentApp','scanStaff','editLayout'].includes(a[0])]));
+  ['recordAttendance', 'تسجيل الغياب'], ['editAttendance', 'تعديل حضور محاضرة مسجّلة سابقاً'], ['deleteAttendance', 'حذف محاضرة مسجّلة'], ['viewAudit', 'عرض سجل التعديلات'], ['manageLeaves', 'إدخال الإجازات (لطالب أو مرحلة أو قسم لفترة من تاريخ إلى تاريخ)'], ['manageBranches', 'إدارة فروع القسم (إضافة / تعديل / حذف)'], ['viewReports', 'عرض التقارير ولوحة المتابعة'], ['exportData', 'تصدير البيانات'], ['importData', 'استيراد البيانات'], ['printCards', 'تصميم وطباعة هويات الطلبة'], ['forceLogout', 'إنهاء جلسات المستخدمين (إجبارهم على تسجيل الدخول من جديد)'], ['viewPresence', 'عرض المتصلين وحالة دخول المستخدمين'], ['followTeachers', 'صفحة متابعة التدريسيين'], ['manageSchedule', 'إدارة الجدول الأسبوعي والقاعات'], ['approveRequests', 'الموافقة على طلبات الإجازة والتعويض'], ['manageTickets', 'متابعة بلاغات الأعطال والصيانة'], ['viewCheckins', 'عرض حضور الكوادر والمحاضرات الفائتة'], ['manageCheckin', 'إعداد حضور الكوادر (تفعيل / إلغاء / الشروط)'], ['showGate', 'عرض شاشة الرمز المتغيّر للحضور'], ['manageStudentApp', 'إعداد تطبيق الطالب ورموز التفعيل'], ['managePerms', 'تحديد الصلاحيات (استيراد وتعديل جداول الصلاحيات)']];
+const ALL_ON = Object.fromEntries(ACTIONS.map(a => [a[0], !['forceLogout','viewPresence','followTeachers','manageCheckin','showGate','manageStudentApp','scanStaff','editLayout','managePerms'].includes(a[0])]));
 const DEFAULT_PERMS = {
   head: Object.assign({}, ALL_ON, { scanStaff: true }),
   rapporteur: Object.assign({}, ALL_ON, { manageNotices: false, manageExams: false, manageGrades: false, viewAudit: false, approveRequests: false, viewCheckins: false }),
@@ -28,12 +28,24 @@ const PERM_ROLES = ['head', 'branchhead', 'rapporteur', 'affairs', 'dean', 'asst
 const WIDE_ROLES = ['affairs', 'dean', 'asst_sci', 'asst_adm', 'asst_stu'];
 const isWide = () => WIDE_ROLES.includes(me().role);
 const seesAll = () => me().role === 'admin' || isWide();
-function can(a) {
-  const u = me(); if (!u) return false; if (u.role === 'admin') return true;
-  const p = (settings().perms || {})[u.role];
+const userCollege = u => (u && (u.collegeId || (get('departments', u.deptId) || {}).collegeId)) || '';
+const stCollege = st => (get('departments', st.deptId) || {}).collegeId || '';
+/** الصلاحية حسب الدور والكلية (دون استثناء المستخدم) */
+function permBase(u, a) {
+  const S = settings(), c = userCollege(u);
+  const cp = ((S.collegePerms || {})[c] || {})[u.role];
+  if (c && cp && Object.prototype.hasOwnProperty.call(cp, a)) return !!cp[a];
+  const p = (S.perms || {})[u.role];
   if (p && Object.prototype.hasOwnProperty.call(p, a)) return !!p[a];
   return !!(DEFAULT_PERMS[u.role] || {})[a];
 }
+function permOf(u, a) {
+  if (!u) return false; if (u.role === 'admin') return true;
+  const up = (settings().userPerms || {})[u.id];
+  if (up && Object.prototype.hasOwnProperty.call(up, a)) return !!up[a];
+  return permBase(u, a);
+}
+function can(a) { return permOf(me(), a); }
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -158,7 +170,8 @@ function navItems() {
   n.push(['tickets', 'الأعطال والصيانة'], ['alerts', 'التنبيهات']);
   if (!isAdmin() && !isWide() && me().role !== 'branchhead' && can('manageBranches') && !(get('departments', me().deptId) || {}).parentId) n.push(['branches', 'فروع القسم']);
   if (can('viewAudit')) n.push(['audit', 'سجل التعديلات']);
-  if (isAdmin()) n.push(['universities', 'الجامعات'], ['colleges', 'الكليات'], ['departments', 'الأقسام والفروع'], ['permissions', 'تحديد الصلاحيات']);
+  if (isAdmin()) n.push(['universities', 'الجامعات'], ['colleges', 'الكليات'], ['college', 'صفحة الكلية (تصميم وصلاحيات)'], ['departments', 'الأقسام والفروع']);
+  if (can('managePerms')) n.push(['permissions', 'تحديد الصلاحيات']);
   n.push(['settings', 'الإعدادات والحساب']);
   return n;
 }
@@ -257,9 +270,11 @@ function homeScreen(el) {
    <div class="card" style="margin-top:14px"><h2>إجراءات سريعة</h2><div class="row">
    ${can('recordAttendance') ? '<button class="btn" data-go="attend">تسجيل غياب محاضرة</button>' : ''}${can('viewReports') ? '<button class="btn ghost" data-go="reports">التقارير</button>' : ''}</div>
    ${!mySubjects().length ? '<p class="muted">لا توجد مواد بعد. أضِف المواد من قسم «المواد الدراسية».</p>' : ''}</div>`}
+   ${isAdmin() ? collegesBlock() : ''}
    ${state.pending ? `<p class="muted">يوجد ${state.pending} تعديل بانتظار الرفع إلى الخادم عند توفر الإنترنت.</p>` : ''}`;
   el.onclick = e => {
     const k = e.target.closest('[data-k^=h]'); if (k) return kpiClick(k.dataset.k);
+    const cc = e.target.closest('[data-college]'); if (cc) { CH.id = cc.dataset.college; return go('college'); }
     const b = e.target.closest('[data-go]'); if (b) return go(b.dataset.go);
     const c = e.target.closest('[data-att]'); if (c) { const [id, ty] = c.dataset.att.split('|'); attInit(id, ty); go('attend'); }
   };
@@ -1171,25 +1186,6 @@ function forceLogoutModal() {
 }
 const paintText = () => ({ ok: 'متزامن', pending: state.pending + ' بانتظار الرفع', syncing: 'جارٍ المزامنة', offline: 'بدون اتصال', error: state.error || 'خطأ', idle: 'جاهز' }[state.status] || '');
 
-/* ---------- صفحة تحديد الصلاحيات ---------- */
-function permsScreen(el) {
-  const eff = (role, a) => { const p = (settings().perms || {})[role]; return p && Object.prototype.hasOwnProperty.call(p, a) ? !!p[a] : !!DEFAULT_PERMS[role][a]; };
-  el.innerHTML = `<div class="card"><h2>تحديد صلاحيات الأدوار</h2>
-   <p class="muted">حدّد ما يستطيع كل دور فعله. مدير النظام يملك كل الصلاحيات دائماً، وإدارة المستخدمين وكلمات المرور والأقسام وهذه الصفحة له وحده. الأدوار: رئيس القسم، مقرر القسم، التدريسي / مسؤول المختبر. حدود الصلاحيات تُفرض في الخادم على التعديل (إدارة وتسجيل وتعديل)، أما العرض والتصدير فيُطبَّقان في واجهة التطبيق.</p>
-   <div class="tblwrap"><table class="ptable"><thead><tr><th>الصلاحية</th>${PERM_ROLES.map(r => `<th>${ROLE[r]}</th>`).join('')}</tr></thead><tbody>
-   ${ACTIONS.map(([a, l]) => `<tr><td>${l}</td>${PERM_ROLES.map(r => `<td><input type="checkbox" data-r="${r}" data-a="${a}"${eff(r, a) ? ' checked' : ''}></td>`).join('')}</tr>`).join('')}</tbody></table></div>
-   <div class="row end"><button class="btn ghost" id="pDef">استرجاع الافتراضي</button><button class="btn" id="pSave">حفظ الصلاحيات</button></div></div>`;
-  $('#pSave').onclick = async () => {
-    const perms = {}; PERM_ROLES.forEach(r => perms[r] = {});
-    el.querySelectorAll('input[data-r]').forEach(i => { perms[i.dataset.r][i.dataset.a] = i.checked; });
-    await saveRec('settings', Object.assign({ id: 'main', deleted: false }, get('settings', 'main'), { perms })); toast('تم حفظ الصلاحيات');
-  };
-  $('#pDef').onclick = async () => {
-    if (!confirm('استرجاع الصلاحيات الافتراضية؟')) return;
-    await saveRec('settings', Object.assign({ id: 'main', deleted: false }, get('settings', 'main'), { perms: {} })); toast('تم الاسترجاع'); permsScreen(el);
-  };
-}
-
 /* ---------- سجل التعديلات ---------- */
 const AUDIT_ACT = { record: 'تسجيل محاضرة', edit: 'تعديل حضور', delete: 'حذف محاضرة', 'user-add': 'إضافة مستخدم', 'user-edit': 'تعديل مستخدم', 'user-delete': 'حذف مستخدم', settings: 'تعديل الإعدادات/الصلاحيات', 'leave-add': 'إضافة إجازة', 'leave-edit': 'تعديل إجازة', 'leave-delete': 'حذف إجازة', 'logout-force': 'إنهاء جلسات مستخدمين' };
 let af = { act: '', q: '', limit: 100 };
@@ -1316,7 +1312,7 @@ const SCREENS = {
   notices: noticesScreen, grades: gradesScreen, committees: committeesScreen, omr: omrScreen, myid: staffIdScreen, scanstaff: scanStaffScreen, plog: presenceLogScreen,
   home: homeScreen, attend: attendScreen, reports: reportsScreen,
   students: manageScreen('students'), subjects: manageScreen('subjects'),
-  staff: staffScreen, universities: manageScreen('universities'), colleges: manageScreen('colleges'), departments: manageScreen('departments'), settings: settingsScreen, permissions: permsScreen, idcards: idcardsScreen, followup: followScreen, presence: presenceScreen, timetable: timetableScreen, rooms: roomsScreen, mysched: mySchedScreen, staffatt: staffAttScreen, gate: gateScreen, requests: requestsScreen, tickets: ticketsScreen, alerts: alertsScreen, kiosk: kioskScreen, studentapp: studentAppScreen, audit: auditScreen, leaves: manageScreen('leaves'), branches: manageScreen('branches')
+  staff: staffScreen, universities: manageScreen('universities'), colleges: manageScreen('colleges'), departments: manageScreen('departments'), settings: settingsScreen, permissions: permsScreen, college: collegeScreen, idcards: idcardsScreen, followup: followScreen, presence: presenceScreen, timetable: timetableScreen, rooms: roomsScreen, mysched: mySchedScreen, staffatt: staffAttScreen, gate: gateScreen, requests: requestsScreen, tickets: ticketsScreen, alerts: alertsScreen, kiosk: kioskScreen, studentapp: studentAppScreen, audit: auditScreen, leaves: manageScreen('leaves'), branches: manageScreen('branches')
 };
 
 /* ---------- فرز وترتيب كل الجداول (نقرة على الترويسة) ---------- */
