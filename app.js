@@ -5,14 +5,14 @@ const KIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'ف�
 const SKIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'فني', head: 'رئيس قسم', rapporteur: 'مقرر قسم', affairs: 'مسؤول شؤون الطلبة', dean: 'عميد الكلية', branchhead: 'رئيس فرع', asst_sci: 'معاون العميد للشؤون العلمية', asst_adm: 'معاون العميد للشؤون الإدارية', asst_stu: 'معاون العميد لشؤون الطلبة', kiosk: 'شاشة قاعة (QR)', admin: 'مدير النظام' };
 const STAGE = { 1: 'الأولى', 2: 'الثانية', 3: 'الثالثة', 4: 'الرابعة' };
 const STATUS = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'حضر الساعة الأولى فقط', plast: 'حضر الساعة الأخيرة فقط' };
-const APP_BUILD = '2.10';
+const APP_BUILD = '2.11';
 const BSHORT = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'أول ساعة', plast: 'آخر ساعة' };
 const BADGE = { absent: 'bad', excused: 'exc', pfirst: 'part', plast: 'part' };
 const isPartial = st => st === 'pfirst' || st === 'plast';
 const CFG = window.APP_CONFIG || {};
 const ACTIONS = [['manageNotices', 'إصدار التبليغات للطلبة والكادر'], ['manageExams', 'اللجان الامتحانية والببل شيت'], ['manageGrades', 'إدخال الدرجات'], ['scanStaff', 'مسح هويات الكوادر وتسجيل حضورهم'], ['editLayout', 'تحرير ترتيب الواجهة (سحب وإفلات)'], ['manageStudents', 'إدارة الطلبة (إضافة / تعديل / حذف)'], ['manageTeachers', 'إدارة التدريسيين ومسؤولي المختبرات'], ['manageSubjects', 'إدارة المواد وتخصيصها'],
-  ['recordAttendance', 'تسجيل الغياب'], ['editAttendance', 'تعديل حضور محاضرة مسجّلة سابقاً'], ['deleteAttendance', 'حذف محاضرة مسجّلة'], ['viewAudit', 'عرض سجل التعديلات'], ['manageLeaves', 'إدخال الإجازات (لطالب أو مرحلة أو قسم لفترة من تاريخ إلى تاريخ)'], ['manageBranches', 'إدارة فروع القسم (إضافة / تعديل / حذف)'], ['viewReports', 'عرض التقارير ولوحة المتابعة'], ['exportData', 'تصدير البيانات'], ['importData', 'استيراد البيانات'], ['printCards', 'تصميم وطباعة هويات الطلبة'], ['forceLogout', 'إنهاء جلسات المستخدمين (إجبارهم على تسجيل الدخول من جديد)'], ['viewPresence', 'عرض المتصلين وحالة دخول المستخدمين'], ['followTeachers', 'صفحة متابعة التدريسيين'], ['manageSchedule', 'إدارة الجدول الأسبوعي والقاعات'], ['approveRequests', 'الموافقة على طلبات الإجازة والتعويض'], ['manageTickets', 'متابعة بلاغات الأعطال والصيانة'], ['viewCheckins', 'عرض حضور الكوادر والمحاضرات الفائتة'], ['manageCheckin', 'إعداد حضور الكوادر (تفعيل / إلغاء / الشروط)'], ['showGate', 'عرض شاشة الرمز المتغيّر للحضور'], ['manageStudentApp', 'إعداد تطبيق الطالب ورموز التفعيل'], ['managePerms', 'تحديد الصلاحيات (استيراد وتعديل جداول الصلاحيات)']];
-const ALL_ON = Object.fromEntries(ACTIONS.map(a => [a[0], !['forceLogout','viewPresence','followTeachers','manageCheckin','showGate','manageStudentApp','scanStaff','editLayout','managePerms'].includes(a[0])]));
+  ['recordAttendance', 'تسجيل الغياب'], ['editAttendance', 'تعديل حضور محاضرة مسجّلة سابقاً'], ['deleteAttendance', 'حذف محاضرة مسجّلة'], ['viewAudit', 'عرض سجل التعديلات'], ['manageLeaves', 'إدخال الإجازات (لطالب أو مرحلة أو قسم لفترة من تاريخ إلى تاريخ)'], ['manageBranches', 'إدارة فروع القسم (إضافة / تعديل / حذف)'], ['viewReports', 'عرض التقارير ولوحة المتابعة'], ['exportData', 'تصدير البيانات'], ['importData', 'استيراد البيانات'], ['printCards', 'تصميم وطباعة هويات الطلبة'], ['forceLogout', 'إنهاء جلسات المستخدمين (إجبارهم على تسجيل الدخول من جديد)'], ['viewPresence', 'عرض المتصلين وحالة دخول المستخدمين'], ['followTeachers', 'صفحة متابعة التدريسيين'], ['manageSchedule', 'إدارة الجدول الأسبوعي والقاعات'], ['approveRequests', 'الموافقة على طلبات الإجازة والتعويض'], ['manageTickets', 'متابعة بلاغات الأعطال والصيانة'], ['viewCheckins', 'عرض حضور الكوادر والمحاضرات الفائتة'], ['manageCheckin', 'إعداد حضور الكوادر (تفعيل / إلغاء / الشروط)'], ['showGate', 'عرض شاشة الرمز المتغيّر للحضور'], ['manageStudentApp', 'إعداد تطبيق الطالب ورموز التفعيل'], ['managePerms', 'تحديد الصلاحيات (استيراد وتعديل جداول الصلاحيات)'], ['manageAccounts', 'منح حسابات دخول (اسم مستخدم وكلمة مرور) عند إضافة كادر القسم']];
+const ALL_ON = Object.fromEntries(ACTIONS.map(a => [a[0], !['forceLogout','viewPresence','followTeachers','manageCheckin','showGate','manageStudentApp','scanStaff','editLayout','managePerms','manageAccounts'].includes(a[0])]));
 const DEFAULT_PERMS = {
   head: Object.assign({}, ALL_ON, { scanStaff: true }),
   rapporteur: Object.assign({}, ALL_ON, { manageNotices: false, manageExams: false, manageGrades: false, viewAudit: false, approveRequests: false, viewCheckins: false }),
@@ -53,6 +53,7 @@ const byName = (a, b) => String(a.name).localeCompare(String(b.name), 'ar');
 const me = () => state.user;
 const isAdmin = () => me().role === 'admin';
 const canUsers = () => me().role === 'admin';
+const canAcct = () => me().role === 'admin' || can('manageAccounts');
 const normName = s => String(s || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim().toLowerCase();
 /* ---------- صور الطلبة ---------- */
 const photoOf = st => ((get('photos', st.id) || {}).data) || st.photo || '';
@@ -962,7 +963,7 @@ const IMPORTERS = {
       const dd = depts.length ? depts : (deptId ? [deptId] : []);
       const kind = kindOf(r[1]);
       if (live('teachers').some(t => t.name === name && dd.some(d => d === t.deptId))) { skipped++; why.push(name + ': موجود مسبقاً في القسم'); continue; }
-      try { await saveStaff({ name, kind, phone: String(r[2] || '').trim().replace(/^(7\d{9})$/, '0$1'), depts: dd, teaches: false, username: isAdmin() ? r[4] : '', password: isAdmin() ? r[5] : '', active: true }, null); count++; } catch (e) { skipped++; why.push(name + ': ' + e.message); }
+      try { await saveStaff({ name, kind, phone: String(r[2] || '').trim().replace(/^(7\d{9})$/, '0$1'), depts: dd, teaches: false, username: canAcct() ? r[4] : '', password: canAcct() ? r[5] : '', active: true }, null); count++; } catch (e) { skipped++; why.push(name + ': ' + e.message); }
     }
     return { count, skipped, why };
   },
@@ -1240,7 +1241,7 @@ async function saveStaff(v, row) {
   const dropped = existing.filter(r => !recsOut.some(o => o.id === r.id));
   dropped.forEach(r => { if (usedInSubjects(r.id)) throw new Error('لا يمكن إزالة ' + deptName(r.deptId) + ' لأن له مواد مخصّصة، أزل تخصيصها من صفحة المواد أولاً'); });
   let user = null;
-  if (admin) {
+  if (admin || canAcct()) {
     const uname = (v.username || '').trim().toLowerCase();
     if (uname || (row && row.user)) {
       if (!uname) throw new Error('اسم المستخدم مطلوب لهذا الحساب');
@@ -1249,10 +1250,11 @@ async function saveStaff(v, row) {
       if (v.password && String(v.password).length < 6) throw new Error('كلمة المرور 6 رموز فأكثر');
       const me0 = row && row.user;
       if (live('users').some(u => u.username === uname && (!me0 || u.id !== me0.id))) throw new Error('اسم المستخدم مستخدم مسبقاً');
-      const role = isAdm ? kind : (isHead ? kind : 'teacher');
+      if (!admin && me0 && (me0.role !== 'teacher' || me0.id === me().id)) throw new Error('لا يمكنك تعديل هذا الحساب');
+      const role = !admin ? 'teacher' : isAdm ? kind : (isHead ? kind : 'teacher');
       if (me0 && me0.id === me().id && (role !== 'admin' || v.active === false)) throw new Error('لا يمكنك تغيير دور حسابك أو تعطيله');
       const keepDept = me0 && depts.includes(me0.deptId) ? me0.deptId : depts[0];
-      user = Object.assign({}, me0 || { id: uid('u'), deleted: false }, { name, username: uname, role, active: v.active !== false, deptId: isAdm ? '' : keepDept, collegeId: WIDE_ROLES.includes(kind) ? (v.collegeId || '') : '', teacherIds: recsOut.map(r => r.id), teacherId: recsOut.length ? recsOut[0].id : '' });
+      user = Object.assign({}, me0 || { id: uid('u'), deleted: false }, { name, username: uname, role, active: v.active !== false, deptId: isAdm ? '' : keepDept, collegeId: admin && WIDE_ROLES.includes(kind) ? (v.collegeId || '') : '', teacherIds: recsOut.map(r => r.id), teacherId: recsOut.length ? recsOut[0].id : '' });
       if (v.password) user.password = v.password; else delete user.password;
     }
   }
@@ -1303,7 +1305,7 @@ function staffForm(row, el) {
     { key: 'collegeId', label: 'الكلية (للعميد ومعاوني العميد ومسؤول شؤون الطلبة؛ فارغة = كل الكليات)', type: 'select', options: live('colleges').sort(byName).map(c => [c.id, c.name]) },
     { key: 'depts', label: 'القسم / الأقسام (للتدريسي والمسؤول والفني يمكن اختيار أكثر من قسم، ولكل قسم سجل مستقل. ورئيس القسم والمقرر قسم واحد)', type: 'checks', options: deptOpts() },
     { key: 'teaches', label: 'يُدرّس مواد أيضاً (لرئيس القسم أو المقرر)', type: 'checkbox' }];
-  if (admin) fields.push({ key: 'username', label: 'اسم المستخدم للدخول (إنجليزي بلا مسافات) — اتركه فارغاً لشخص بلا حساب' }, { key: 'password', label: row && row.user ? 'كلمة مرور جديدة (اتركها فارغة لعدم التغيير)' : 'كلمة المرور التي تُسلَّم له (6 رموز فأكثر)', type: 'password' }, { key: 'active', label: 'الحساب فعّال', type: 'checkbox', def: true });
+  if (admin || canAcct()) fields.push({ key: 'username', label: 'اسم المستخدم للدخول (إنجليزي بلا مسافات) — اتركه فارغاً لشخص بلا حساب' }, { key: 'password', label: row && row.user ? 'كلمة مرور جديدة (اتركها فارغة لعدم التغيير)' : 'كلمة المرور التي تُسلَّم له (6 رموز فأكثر)', type: 'password' }, { key: 'active', label: 'الحساب فعّال', type: 'checkbox', def: true });
   const values = row ? { name: row.name, kind: row.kind, phone: row.phone, collegeId: row.user ? row.user.collegeId || '' : '', depts: row.depts, teaches: ['head', 'branchhead', 'rapporteur'].includes(row.kind) && row.recs.length > 0, username: row.user ? row.user.username : '', active: row.user ? row.user.active !== false : true } : { kind: 'teacher', depts: admin ? [] : [me().deptId], collegeId: '', active: true };
   openForm({ title: row ? 'تعديل ' + row.name : 'إضافة', fields, values,
     onOpen: () => { const k = $('#mform [name=kind]'), t = $('#mform [name=teaches]'); const upd = () => { t.closest('label').style.display = ['head', 'branchhead', 'rapporteur'].includes(k.value) ? '' : 'none'; }; k.onchange = upd; upd(); },
