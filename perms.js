@@ -71,6 +71,7 @@ function permsScreen(el) {
     return `<td><button type="button" class="pc ${v === null ? 'inh' : v ? 'on' : 'off'}" data-r="${r}" data-a="${a}" data-v="${v === null ? '' : v ? '1' : '0'}" data-g="${g ? 1 : 0}"${lock ? ' disabled' : ''}>${v === null ? (g ? '✔' : '✖') : v ? '✔' : '✖'}</button></td>`;
   };
   const exc = Object.keys(P.userPerms).map(id => ({ id, u: get('users', id) })).filter(x => x.u && !x.u.deleted);
+  if (!admin) return grantScreen(el, P);
   el.innerHTML = `<style>.pc{min-width:34px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;cursor:pointer;padding:2px 6px}.pc.inh{color:#94a3b8;background:#f8fafc}.pc.on{background:#dcfce7;color:#166534;border-color:#16a34a}.pc.off{background:#fee2e2;color:#991b1b;border-color:#dc2626}</style>
    <div class="card"><h2>تحديد الصلاحيات</h2>
    <p class="muted">الصلاحيات تُحدَّد على ثلاثة مستويات، والأعلى يغلب الأدنى: <b>استثناء المستخدم</b> ← <b>صلاحيات الدور في كلية معيّنة</b> ← <b>صلاحيات الدور العامة</b>. مدير النظام يملك كل شيء دائماً.${admin ? '' : ' (يمكنك تعديل الصلاحيات، أما منح صلاحية «تحديد الصلاحيات» فلمدير النظام فقط).'}</p>
@@ -110,16 +111,26 @@ function permsScreen(el) {
     $('#pFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) permImport(f, () => permsScreen(el)); };
   }
 }
+/** لغير المدير (مثل رئيس القسم): منح صلاحيات من صلاحياته لكادر قسمه فقط */
+function grantScreen(el, P) {
+  const users = staffUsers().filter(u => u.id !== me().id).sort(byName);
+  const exc = users.filter(u => P.userPerms[u.id] && Object.keys(P.userPerms[u.id]).length);
+  el.innerHTML = `<div class="card"><h2>منح الصلاحيات لكادر قسمي</h2>
+   <p class="muted">تستطيع منح أي صلاحية تملكها أنت لأفراد كادر قسمك فقط، وسحب ما منحته. لا يمكنك منح ما لا تملك ولا منح صلاحية «تحديد الصلاحيات».</p>
+   ${users.length ? `<div class="tblwrap"><table><thead><tr><th>الاسم</th><th>الدور</th><th>صلاحيات خاصة</th><th></th></tr></thead><tbody>${users.map(u => `<tr><td>${esc(u.name)}</td><td>${roleOf(u.role)}</td><td>${Object.keys(P.userPerms[u.id] || {}).length || '—'}</td><td><button class="btn ghost sm" data-ue="${u.id}">منح / تعديل</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">لا يوجد كادر في نطاقك.</p>'}</div>`;
+  el.querySelectorAll('[data-ue]').forEach(b => b.onclick = () => userPermModal(b.dataset.ue, () => grantScreen(el, permData())));
+}
 /** نافذة تعديل صلاحيات مستخدم واحد: اختيار «يتبع الدور / نعم / لا» لكل صلاحية */
 function userPermModal(uid, done) {
   const u = get('users', uid); if (!u) return;
   const P = permData(), admin = isAdmin(), ov = P.userPerms[uid] || {};
   const base = a => permBase(u, a);
   showModal('صلاحيات: ' + u.name + ' (' + roleOf(u.role) + ')', `<p class="muted">«يتبع الدور» = الصلاحية المحسوبة من الدور والكلية. اختر «نعم» أو «لا» لتخصيصها لهذا الشخص.</p>
-   <div class="tblwrap" style="max-height:55vh;overflow:auto"><table><thead><tr><th>الصلاحية</th><th>حسب الدور</th><th>له</th></tr></thead><tbody>${ACTIONS.map(([a, l]) => `<tr><td>${l}</td><td>${base(a) ? '✔' : '✖'}</td><td><select data-ua="${a}"${!admin && a === 'managePerms' ? ' disabled' : ''}><option value="">يتبع الدور</option><option value="1"${ov[a] === true ? ' selected' : ''}>نعم</option><option value="0"${ov[a] === false ? ' selected' : ''}>لا</option></select></td></tr>`).join('')}</tbody></table></div>
+   <div class="tblwrap" style="max-height:55vh;overflow:auto"><table><thead><tr><th>الصلاحية</th><th>حسب الدور</th><th>له</th></tr></thead><tbody>${ACTIONS.filter(([a]) => admin || (can(a) && a !== 'managePerms')).map(([a, l]) => `<tr><td>${l}</td><td>${base(a) ? '✔' : '✖'}</td><td><select data-ua="${a}"${!admin && a === 'managePerms' ? ' disabled' : ''}><option value="">يتبع الدور</option><option value="1"${ov[a] === true ? ' selected' : ''}>نعم</option><option value="0"${ov[a] === false ? ' selected' : ''}>لا</option></select></td></tr>`).join('')}</tbody></table></div>
    <div class="row end"><button class="btn ghost" data-close>إلغاء</button><button class="btn" id="upSave">حفظ</button></div>`, true);
   $('#upSave').onclick = async () => {
     const Q = permData(), o = {}; const old = Q.userPerms[uid] || {};
+    Object.keys(old).forEach(a => { if (!document.querySelector('#modalRoot [data-ua="' + a + '"]')) o[a] = old[a]; });
     document.querySelectorAll('#modalRoot [data-ua]').forEach(s => { const a = s.dataset.ua; if (s.disabled) { if (a in old) o[a] = old[a]; return; } if (s.value !== '') o[a] = s.value === '1'; });
     Q.userPerms[uid] = o;
     try { await permSave(Q); closeModal(); toast('تم الحفظ'); done && done(); } catch (e) { toast(e.message, true); }
