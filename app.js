@@ -144,7 +144,7 @@ function navItems() {
   if (me().role === 'kiosk') return [['kiosk', 'شاشة القاعة (QR)'], ['settings', 'الإعدادات والحساب']];
   const n = [['home', 'الرئيسية']];
   if (isAdmin() && COLLEGE_SCOPE) n.unshift(['__exit', '⇦ كل الكليات — الحالية: ' + collegeName(COLLEGE_SCOPE)]);
-  if (isAdmin() && !COLLEGE_SCOPE) return n.concat([['universities', 'الجامعات'], ['colleges', 'الكليات'], ['permissions', 'تحديد الصلاحيات'], ['audit', 'سجل التعديلات'], ['settings', 'الإعدادات والحساب']]);
+  if (isAdmin() && !COLLEGE_SCOPE && live('colleges').length) return n.concat([['universities', 'الجامعات'], ['colleges', 'الكليات'], ['permissions', 'تحديد الصلاحيات'], ['audit', 'سجل التعديلات'], ['settings', 'الإعدادات والحساب']]);
   if (can('recordAttendance')) n.push(['attend', 'تسجيل الغياب']);
   if (can('viewReports')) n.push(['reports', 'التقارير ولوحة المتابعة']);
   if (can('manageStudents')) n.push(['students', 'الطلبة']);
@@ -252,7 +252,7 @@ function studentsOf(subj, section) {
     (section ? s.section === section : (!subj.section || s.section === subj.section))).sort(byName);
 }
 function homeScreen(el) {
-  if (isAdmin() && !COLLEGE_SCOPE) return hubScreen(el);
+  if (isAdmin() && !COLLEGE_SCOPE && live('colleges').length) return hubScreen(el);
   const t = today();
   const ss = live('sessions').filter(s => s.date === t);
   const ab = live('absences').filter(a => a.date === t && a.status === 'absent').length;
