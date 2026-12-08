@@ -47,15 +47,15 @@ function cardFace(st, d, side) {
   if (side === 'back') {
     return `<div class="kcd kback" data-part="card" style="${cardS}"><div class="bk-t" data-part="backT" style="${ps(d, 'backT', 'background:' + col + ';')}">${esc(d.backTitle)}</div>
      <div class="bk-b" data-part="backB" style="${ps(d, 'backB')}">${esc(d.backText).replace(/\n/g, '<br>')}</div>
-     ${d.showBarcode && printCode(st, d) ? `<div class="kbc" data-part="bar" style="${ps(d, 'bar')}"><div class="kbcs">${code128Svg(printCode(st, d))}</div><div class="kbct">${esc(printCode(st, d))}</div></div>` : ''}
+     ${d.showBarcode ? (printCode(st, d) ? `<div class="kbc" data-part="bar" style="${ps(d, 'bar')}"><div class="kbcs">${code128Svg(printCode(st, d))}</div><div class="kbct">${esc(printCode(st, d))}</div></div>` : `<div class="kbc" data-part="bar" style="${ps(d, 'bar')}"><div class="kbct" style="border:0.3mm dashed #94a3b8;padding:1mm 2mm;color:#64748b">لا يوجد رقم جامعي للطالب — أضِفه ليظهر الباركود</div></div>`) : ''}
      <div class="bk-f" data-part="backF" style="${ps(d, 'backF')}">${esc(d.footer || (b.university + ' — ' + b.college))}</div></div>`;
   }
   const dept = d.showDept ? deptName(st.deptId) : '';
-  const info = [d.showStage ? 'المرحلة: ' + (STAGE[st.stage] || '') : '', d.showSection && st.section ? 'الشعبة: ' + esc(st.section) : '', d.showNo && st.studentNo ? 'الرقم الجامعي: ' + esc(st.studentNo) : '', dept ? 'القسم: ' + esc(dept) : ''].filter(Boolean);
+  const info = [d.showStage ? 'المرحلة: ' + (STAGE[st.stage] || '') : '', d.showSection ? 'الشعبة: ' + (st.section ? esc(st.section) : '—') : '', d.showNo ? 'الرقم الجامعي: ' + (st.studentNo ? esc(st.studentNo) : '—') : '', dept ? 'القسم: ' + esc(dept) : ''].filter(Boolean);
   const hb = d.style === 'plain' ? 'color:' + col + ';border-bottom:0.4mm solid ' + col + ';' : 'background:linear-gradient(135deg,' + col + ',' + shade(col, .72) + ');color:#fff;';
   const head = `<div class="khd2" data-part="head" style="${ps(d, 'head', hb)}">${logo}<div class="kht">${d.showUniv ? `<b data-part="univ" style="${ps(d, 'univ')}">${esc(b.university)}</b>` : ''}${d.showCollege ? `<span data-part="college" style="${ps(d, 'college')}">${esc(b.college)}</span>` : ''}</div></div>`;
   const photo = d.showPhoto ? `<div class="kph" data-part="photo" title="انقر لرفع صورة الطالب" style="${ps(d, 'photo', 'border-color:' + col + ';cursor:pointer;')}">${photoOf(st) ? `<img src="${esc(photoOf(st))}" alt="">` : '<span>📷<br>انقر لرفع صورة</span>'}</div>` : '';
-  const bc = d.showBarcode && printCode(st, d) ? `<div class="kbc" data-part="bar" style="${ps(d, 'bar')}"><div class="kbcs">${code128Svg(printCode(st, d))}</div><div class="kbct">${esc(printCode(st, d))}</div></div>` : '';
+  const bc = d.showBarcode ? (printCode(st, d) ? `<div class="kbc" data-part="bar" style="${ps(d, 'bar')}"><div class="kbcs">${code128Svg(printCode(st, d))}</div><div class="kbct">${esc(printCode(st, d))}</div></div>` : `<div class="kbc" data-part="bar" style="${ps(d, 'bar')}"><div class="kbct" style="border:0.3mm dashed #94a3b8;padding:1mm 2mm;color:#64748b">لا يوجد رقم جامعي للطالب — أضِفه ليظهر الباركود</div></div>`) : '';
   return `<div class="kcd" data-part="card" data-sid="${esc(st.id || '')}" style="${cardS}">${head}
    <div class="kbd">${photo}<div class="kinf"><div class="ktt" data-part="title" style="${ps(d, 'title', 'color:' + col + ';')}">${esc(d.title)}</div><div class="knm" data-part="name" style="${ps(d, 'name')}">${esc(st.name)}</div><div data-part="info" style="${ps(d, 'info')}">${info.map(x => `<div>${x}</div>`).join('')}</div>${d.year ? `<div class="kyr">${esc(d.year)}</div>` : ''}</div></div>${bc}</div>`;
 }
