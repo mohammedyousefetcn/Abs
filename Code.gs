@@ -306,19 +306,33 @@ function hasPerm_(u, action, ctx) {
   return !!(DEFAULT_PERMS[u.role] || {})[action];
 }
 /** هل يغيّر السجل الجديد شيئاً غير الصلاحيات، أو يعدّل بيت «تحديد الصلاحيات»؟ (لمن يملك managePerms فقط) */
-function permsEditError_(rec, ex) {
-  var strip = function (o) { var c = {}; Object.keys(o || {}).forEach(function (k) { if (k !== 'perms' && k !== 'collegePerms' && k !== 'userPerms' && k !== 'updatedAt' && k !== 'serverTs') c[k] = o[k]; }); return JSON.stringify(c); };
-  if (strip(rec) !== strip(ex || {})) return 'تعديل الإعدادات العامة لمدير النظام فقط';
-  var mp = function (o) {
-    var out = [];
-    var P = o || {};
-    Object.keys(P.perms || {}).forEach(function (r) { if (P.perms[r] && 'managePerms' in P.perms[r]) out.push('p:' + r + '=' + P.perms[r].managePerms); });
-    Object.keys(P.collegePerms || {}).forEach(function (c) { Object.keys(P.collegePerms[c] || {}).forEach(function (r) { if ('managePerms' in P.collegePerms[c][r]) out.push('c:' + c + ':' + r + '=' + P.collegePerms[c][r].managePerms); }); });
-    Object.keys(P.userPerms || {}).forEach(function (id) { if (P.userPerms[id] && 'managePerms' in P.userPerms[id]) out.push('u:' + id + '=' + P.userPerms[id].managePerms); });
-    return out.sort().join('|');
-  };
-  if (mp(rec) !== mp(ex || {})) return 'منح صلاحية «تحديد الصلاحيات» لمدير النظام فقط';
-  return null;
+function permsEditError_(u, rec, ex, ctx) {
+  var canon = function (o) { if (o === null || typeof o !== 'object') return JSON.stringify(o === undefined ? null : o); if (Array.isArray(o)) return '[' + o.map(canon).join(',') + ']'; return '{' + Object.keys(o).sort().map(function (k) { return JSON.stringify(k) + ':' + canon(o[k]); }).join(',') + '}'; };
+  var strip = function (o) { var c = {}; Object.keys(o || {}).forEach(function (k) { if (k !== 'perms' && k !== 'collegePerms' && k !== 'userPerms' && k !== 'updatedAt' && k !== 'serverTs') c[k] = o[k]; }); return canon(c); };
+  var old = ex || {};
+  if (strip(rec) !== strip(old)) return 'تعديل الإعدادات العامة لمدير النظام فقط';
+  if (canon(rec.perms || {}) !== canon(old.perms || {}) || canon(rec.collegePerms || {}) !== canon(old.collegePerms || {})) return 'صلاحيات الأدوار والكليات لمدير النظام فقط. يمكنك منح صلاحيات من صلاحياتك لمستخدمي نطاقك';
+  var N = rec.userPerms || {}, O = old.userPerms || {}, ids = {}, sc = scopeOf_(u, ctx);
+  Object.keys(N).concat(Object.keys(O)).forEach(function (k) { ids[k] = true; });
+  var err = null;
+  Object.keys(ids).forEach(function (id) {
+    if (err) return;
+    var n = N[id] || {}, o = O[id] || {};
+    if (canon(n) === canon(o)) return;
+    var tr = ctx.t('users').byId[id], t = null;
+    if (tr) { try { t = JSON.parse(tr.data); } catch (e) { t = null; } }
+    if (!t || tr.deleted) { err = 'مستخدم غير موجود'; return; }
+    if (t.role === 'admin' || id === u.id) { err = 'لا يمكنك تعديل صلاحيات هذا المستخدم'; return; }
+    var inSc = (t.deptId && sc[t.deptId]) || (!t.deptId && wide_(u) && userCollege_(t, ctx) === userCollege_(u, ctx));
+    if (!inSc) { err = 'هذا المستخدم خارج نطاقك'; return; }
+    var acts = {}; Object.keys(n).concat(Object.keys(o)).forEach(function (k) { acts[k] = true; });
+    Object.keys(acts).forEach(function (k) {
+      if (err || n[k] === o[k]) return;
+      if (k === 'managePerms') { err = 'منح صلاحية «تحديد الصلاحيات» لمدير النظام فقط'; return; }
+      if (n[k] === true && !hasPerm_(u, k, ctx)) err = 'لا يمكنك منح صلاحية لا تملكها: ' + k;
+    });
+  });
+  return err;
 }
 
 var ST_AR_ = { absent: 'غائب', excused: 'مجاز', pfirst: 'حضر الساعة الأولى فقط', plast: 'حضر الساعة الأخيرة فقط', present: 'حاضر' };
@@ -438,7 +452,7 @@ function writeError_(u, table, rec, ex, ctx) {
   }
   if (table === 'settings') {
     if (rec.id === 'layout' && hasPerm_(u, 'editLayout', ctx)) return null;
-    if (rec.id === 'main' && hasPerm_(u, 'managePerms', ctx)) return permsEditError_(rec, ex);
+    if (rec.id === 'main' && hasPerm_(u, 'managePerms', ctx)) return permsEditError_(u, rec, ex, ctx);
     return 'غير مسموح';
   }
   if (table === 'users') {
