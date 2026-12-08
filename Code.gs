@@ -283,16 +283,42 @@ var DEFAULT_PERMS = {
 };
 
 /** صلاحية دور معيّن (من صفحة الصلاحيات المحفوظة في جدول settings أو الافتراضية) */
+function permsAll_(ctx) {
+  if (!ctx.permsAll) {
+    ctx.permsAll = { perms: {}, collegePerms: {}, userPerms: {} };
+    var row = ctx.t('settings').byId['main'];
+    if (row) { try { var d = JSON.parse(row.data); ctx.permsAll = { perms: d.perms || {}, collegePerms: d.collegePerms || {}, userPerms: d.userPerms || {} }; } catch (e) { } }
+  }
+  return ctx.permsAll;
+}
+function userCollege_(u, ctx) {
+  if (u.collegeId) return String(u.collegeId);
+  var r = u.deptId ? ctx.t('departments').byId[u.deptId] : null;
+  if (r) { try { return String(JSON.parse(r.data).collegeId || ''); } catch (e) { } }
+  return '';
+}
 function hasPerm_(u, action, ctx) {
   if (u.role === 'admin') return true;
-  if (!ctx.permsCache) {
-    ctx.permsCache = {};
-    var row = ctx.t('settings').byId['main'];
-    if (row) { try { ctx.permsCache = JSON.parse(row.data).perms || {}; } catch (e) { ctx.permsCache = {}; } }
-  }
-  var rp = ctx.permsCache[u.role];
-  if (rp && Object.prototype.hasOwnProperty.call(rp, action)) return !!rp[action];
+  var P = permsAll_(ctx), has = function (o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); };
+  var up = P.userPerms[u.id]; if (has(up, action)) return !!up[action];
+  var cp = (P.collegePerms[userCollege_(u, ctx)] || {})[u.role]; if (has(cp, action)) return !!cp[action];
+  var rp = P.perms[u.role]; if (has(rp, action)) return !!rp[action];
   return !!(DEFAULT_PERMS[u.role] || {})[action];
+}
+/** هل يغيّر السجل الجديد شيئاً غير الصلاحيات، أو يعدّل بيت «تحديد الصلاحيات»؟ (لمن يملك managePerms فقط) */
+function permsEditError_(rec, ex) {
+  var strip = function (o) { var c = {}; Object.keys(o || {}).forEach(function (k) { if (k !== 'perms' && k !== 'collegePerms' && k !== 'userPerms' && k !== 'updatedAt' && k !== 'serverTs') c[k] = o[k]; }); return JSON.stringify(c); };
+  if (strip(rec) !== strip(ex || {})) return 'تعديل الإعدادات العامة لمدير النظام فقط';
+  var mp = function (o) {
+    var out = [];
+    var P = o || {};
+    Object.keys(P.perms || {}).forEach(function (r) { if (P.perms[r] && 'managePerms' in P.perms[r]) out.push('p:' + r + '=' + P.perms[r].managePerms); });
+    Object.keys(P.collegePerms || {}).forEach(function (c) { Object.keys(P.collegePerms[c] || {}).forEach(function (r) { if ('managePerms' in P.collegePerms[c][r]) out.push('c:' + c + ':' + r + '=' + P.collegePerms[c][r].managePerms); }); });
+    Object.keys(P.userPerms || {}).forEach(function (id) { if (P.userPerms[id] && 'managePerms' in P.userPerms[id]) out.push('u:' + id + '=' + P.userPerms[id].managePerms); });
+    return out.sort().join('|');
+  };
+  if (mp(rec) !== mp(ex || {})) return 'منح صلاحية «تحديد الصلاحيات» لمدير النظام فقط';
+  return null;
 }
 
 var ST_AR_ = { absent: 'غائب', excused: 'مجاز', pfirst: 'حضر الساعة الأولى فقط', plast: 'حضر الساعة الأخيرة فقط', present: 'حاضر' };
@@ -410,7 +436,11 @@ function writeError_(u, table, rec, ex, ctx) {
     try { if (ownRow && JSON.parse(ownRow.data).parentId) return 'لا يمكن إنشاء فروع لفرع'; } catch (e) {}
     return null;
   }
-  if (table === 'settings') return (rec.id === 'layout' && hasPerm_(u, 'editLayout', ctx)) ? null : 'غير مسموح';
+  if (table === 'settings') {
+    if (rec.id === 'layout' && hasPerm_(u, 'editLayout', ctx)) return null;
+    if (rec.id === 'main' && hasPerm_(u, 'managePerms', ctx)) return permsEditError_(rec, ex);
+    return 'غير مسموح';
+  }
   if (table === 'users') {
     return 'إدارة الحسابات وكلمات المرور لمدير النظام فقط';
   }
@@ -641,6 +671,7 @@ function processOp_(me, op, now, ctx) {
     if (rec.scope !== 'student' || !rec.studentId) return { reject: 'الإجازة لطالب محدد فقط' };
   }
   if (table === 'settings' && rec.perms) delete rec.perms.admin;
+  if (table === 'settings' && rec.collegePerms) Object.keys(rec.collegePerms).forEach(function (c) { if (rec.collegePerms[c]) delete rec.collegePerms[c].admin; });
   if (table === 'subjects' && !rec.deleted) {
     var bad = false;
     ['teacherId', 'teacherAltId', 'labId', 'labAltId'].forEach(function (k) {
