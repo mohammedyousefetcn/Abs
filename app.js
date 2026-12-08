@@ -5,7 +5,7 @@ const KIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'ف�
 const SKIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'فني', head: 'رئيس قسم', rapporteur: 'مقرر قسم', affairs: 'مسؤول شؤون الطلبة', dean: 'عميد الكلية', branchhead: 'رئيس فرع', asst_sci: 'معاون العميد للشؤون العلمية', asst_adm: 'معاون العميد للشؤون الإدارية', asst_stu: 'معاون العميد لشؤون الطلبة', kiosk: 'شاشة قاعة (QR)', admin: 'مدير النظام' };
 const STAGE = { 1: 'الأولى', 2: 'الثانية', 3: 'الثالثة', 4: 'الرابعة' };
 const STATUS = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'حضر الساعة الأولى فقط', plast: 'حضر الساعة الأخيرة فقط' };
-const APP_BUILD = '2.7';
+const APP_BUILD = '2.8';
 const BSHORT = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'أول ساعة', plast: 'آخر ساعة' };
 const BADGE = { absent: 'bad', excused: 'exc', pfirst: 'part', plast: 'part' };
 const isPartial = st => st === 'pfirst' || st === 'plast';
@@ -143,6 +143,8 @@ function openForm({ title, fields, values, onSave, onOpen }) {
 function navItems() {
   if (me().role === 'kiosk') return [['kiosk', 'شاشة القاعة (QR)'], ['settings', 'الإعدادات والحساب']];
   const n = [['home', 'الرئيسية']];
+  if (isAdmin() && COLLEGE_SCOPE) n.unshift(['__exit', '⇦ كل الكليات — الحالية: ' + collegeName(COLLEGE_SCOPE)]);
+  if (isAdmin() && !COLLEGE_SCOPE) return n.concat([['universities', 'الجامعات'], ['colleges', 'الكليات'], ['permissions', 'تحديد الصلاحيات'], ['audit', 'سجل التعديلات'], ['settings', 'الإعدادات والحساب']]);
   if (can('recordAttendance')) n.push(['attend', 'تسجيل الغياب']);
   if (can('viewReports')) n.push(['reports', 'التقارير ولوحة المتابعة']);
   if (can('manageStudents')) n.push(['students', 'الطلبة']);
@@ -170,7 +172,7 @@ function navItems() {
   n.push(['tickets', 'الأعطال والصيانة'], ['alerts', 'التنبيهات']);
   if (!isAdmin() && !isWide() && me().role !== 'branchhead' && can('manageBranches') && !(get('departments', me().deptId) || {}).parentId) n.push(['branches', 'فروع القسم']);
   if (can('viewAudit')) n.push(['audit', 'سجل التعديلات']);
-  if (isAdmin()) n.push(['universities', 'الجامعات'], ['colleges', 'الكليات'], ['college', 'صفحة الكلية (تصميم وصلاحيات)'], ['departments', 'الأقسام والفروع']);
+  if (isAdmin()) n.push( ['college', 'تصميم الكلية وصلاحياتها'], ['departments', 'الأقسام والفروع']);
   if (can('managePerms')) n.push(['permissions', 'تحديد الصلاحيات']);
   n.push(['settings', 'الإعدادات والحساب']);
   return n;
@@ -188,7 +190,7 @@ function renderShell() {
    <div class="content"><header class="top"><button id="menuBtn">☰</button><h1 id="title"></h1><div class="sync" id="syncBadge" title="مزامنة الآن"></div></header>
    <main id="main"></main>${footer()}</div></div>`;
   $('#menuBtn').onclick = () => $('#side').classList.toggle('open');
-  $('#side').onclick = e => { const a = e.target.closest('[data-nav]'); if (a) { go(a.dataset.nav); $('#side').classList.remove('open'); } };
+  $('#side').onclick = e => { const a = e.target.closest('[data-nav]'); if (a && a.dataset.nav === '__exit') return exitCollege(); if (a) { go(a.dataset.nav); $('#side').classList.remove('open'); } };
   $('#syncBadge').onclick = () => syncNow(true);
   paintSync();
 }
@@ -250,6 +252,7 @@ function studentsOf(subj, section) {
     (section ? s.section === section : (!subj.section || s.section === subj.section))).sort(byName);
 }
 function homeScreen(el) {
+  if (isAdmin() && !COLLEGE_SCOPE) return hubScreen(el);
   const t = today();
   const ss = live('sessions').filter(s => s.date === t);
   const ab = live('absences').filter(a => a.date === t && a.status === 'absent').length;
@@ -266,15 +269,14 @@ function homeScreen(el) {
    <div class="kpi click" data-k="hAbs"><b>${ab}</b><span>غيابات اليوم</span></div>
    <div class="kpi click" data-k="hStu"><b>${live('students').length}</b><span>الطلبة</span></div>
    <div class="kpi click" data-k="hSub"><b>${mySubjects().length}</b><span>المواد</span></div></div>`;
-  el.innerHTML = `${isStaff ? `${kp}<h2 style="font-size:1.4rem;margin-top:14px">موادي</h2>${cards ? `<div class="grid mygrid">${cards}</div>` : '<div class="card empty">لم تُخصَّص لك مواد بعد. تواصل مع مدير النظام.</div>'}` : `${kp}
+  el.innerHTML = `${isAdmin() ? collegeBanner() : ''}${isStaff ? `${kp}<h2 style="font-size:1.4rem;margin-top:14px">موادي</h2>${cards ? `<div class="grid mygrid">${cards}</div>` : '<div class="card empty">لم تُخصَّص لك مواد بعد. تواصل مع مدير النظام.</div>'}` : `${kp}
    <div class="card" style="margin-top:14px"><h2>إجراءات سريعة</h2><div class="row">
    ${can('recordAttendance') ? '<button class="btn" data-go="attend">تسجيل غياب محاضرة</button>' : ''}${can('viewReports') ? '<button class="btn ghost" data-go="reports">التقارير</button>' : ''}</div>
    ${!mySubjects().length ? '<p class="muted">لا توجد مواد بعد. أضِف المواد من قسم «المواد الدراسية».</p>' : ''}</div>`}
-   ${isAdmin() ? collegesBlock() : ''}
    ${state.pending ? `<p class="muted">يوجد ${state.pending} تعديل بانتظار الرفع إلى الخادم عند توفر الإنترنت.</p>` : ''}`;
   el.onclick = e => {
+    if (e.target.closest('#exitCol')) return exitCollege();
     const k = e.target.closest('[data-k^=h]'); if (k) return kpiClick(k.dataset.k);
-    const cc = e.target.closest('[data-college]'); if (cc) { CH.id = cc.dataset.college; return go('college'); }
     const b = e.target.closest('[data-go]'); if (b) return go(b.dataset.go);
     const c = e.target.closest('[data-att]'); if (c) { const [id, ty] = c.dataset.att.split('|'); attInit(id, ty); go('attend'); }
   };
@@ -730,7 +732,7 @@ const MANAGE = {
     title: 'قسم', table: 'departments', noDept: true,
     cols: [['القسم / الفرع', r => esc(r.name)], ['النوع', r => r.parentId ? 'فرع' : 'قسم'], ['يتبع (إن كان فرعاً)', r => r.parentId ? esc(deptName(r.parentId)) : ''], ['الكلية', r => esc(collegeName(r.collegeId) || '—')]],
     fields: rec => [{ key: 'name', label: 'اسم القسم أو الفرع', required: true }, { key: 'collegeId', label: 'الكلية', type: 'select', options: live('colleges').sort(byName).map(c => [c.id, c.name + ((get('universities', c.universityId) || {}).name ? ' — ' + get('universities', c.universityId).name : '')]) }, { key: 'parentId', label: 'يتبع القسم (اتركه فارغاً لقسم رئيسي، أو اختر القسم لجعله فرعاً له)', type: 'select', options: live('departments').filter(d => !d.parentId && (!rec || d.id !== rec.id)).sort(byName).map(d => [d.id, d.name]) }],
-    clean: v => { if (v.parentId) { const p = get('departments', v.parentId); if (p) v.collegeId = p.collegeId || v.collegeId || ''; } return v; },
+    clean: v => { if (v.parentId) { const p = get('departments', v.parentId); if (p) v.collegeId = p.collegeId || v.collegeId || ''; } if (!v.collegeId && COLLEGE_SCOPE) v.collegeId = COLLEGE_SCOPE; return v; },
     validate: o => { if (dupDept(o)) throw new Error('يوجد قسم/فرع بنفس الاسم'); },
     perm: 'admin', expHead: ['القسم', 'يتبع', 'الكلية'], expRow: r => [r.name, r.parentId ? deptName(r.parentId) : '', collegeName(r.collegeId)], impHelp: 'عمود واحد: <b>اسم القسم</b>.'
   },

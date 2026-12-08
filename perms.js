@@ -188,21 +188,42 @@ async function permImport(file, done) {
   $('#piOk').onclick = async () => { try { await permSave(Q); closeModal(); toast('تم تطبيق صلاحيات ' + changes.length + ' مستخدم'); done && done(); } catch (e) { toast(e.message, true); } };
 }
 
-/* ---------- كتلة الكليات في الواجهة الرئيسية + صفحة الكلية ---------- */
-function collegesBlock() {
-  const cs = live('colleges').sort(byName); if (!cs.length) return '';
-  return `<div class="card" data-blk="colleges" style="margin-top:14px"><h2>🏛 الكليات</h2><p class="muted">اختر كلية لتغيير تصميم هويتها وصلاحياتها.</p>
-   <div class="grid kpis">${cs.map(c => `<div class="kpi click" data-college="${c.id}">${(c.logo || '') ? `<img src="${esc(c.logo)}" alt="" style="height:34px;margin-bottom:4px">` : ''}<b style="font-size:1.05rem">${esc(c.name)}</b><span>${live('departments').filter(d => d.collegeId === c.id).length} قسم · ${live('students').filter(s => stCollege(s) === c.id).length} طالب</span></div>`).join('')}</div></div>`;
+/* ---------- الواجهة الرئيسية للمدير: مجموعة الكليات ---------- */
+function enterCollege(id) { setCollegeScope(id); CH.id = id; const a = $('#app'); if (a) a.innerHTML = ''; route = 'home'; location.hash = 'home'; render(); }
+function exitCollege() { setCollegeScope(''); const a = $('#app'); if (a) a.innerHTML = ''; route = 'home'; location.hash = 'home'; render(); }
+function collegeBanner() {
+  if (!COLLEGE_SCOPE) return '';
+  const c = get('colleges', COLLEGE_SCOPE); if (!c) return '';
+  return `<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${c.logo ? `<img src="${esc(c.logo)}" alt="" style="height:34px">` : ''}<b class="grow" style="font-size:1.1rem">🏛 أنت تدير: ${esc(c.name)}</b><button class="btn ghost" id="exitCol">⇦ كل الكليات</button></div>`;
+}
+function hubScreen(el) {
+  const cs = live('colleges').sort(byName);
+  el.innerHTML = `<div class="card"><div class="row"><h2 class="grow">🏛 الكليات</h2><button class="btn" id="hbAdd">➕ إضافة كلية</button></div>
+   <p class="muted">اختر كلية لتديرها منفردة: طلبتها وأقسامها وكادرها وموادها وتقاريرها وهوياتها وصلاحياتها.</p></div>
+   ${cs.length ? `<div class="grid kpis">${cs.map(c => `<div class="kpi click" data-college="${c.id}">${c.logo ? `<img src="${esc(c.logo)}" alt="" style="height:38px;margin-bottom:4px">` : '<div style="font-size:1.8rem">🏛</div>'}<b style="font-size:1.05rem">${esc(c.name)}</b><span>${live('departments').filter(d => d.collegeId === c.id && !d.parentId).length} قسم · ${live('students').filter(s => stCollege(s) === c.id).length} طالب · ${live('users').filter(u => u.role !== 'admin' && userCollege(u) === c.id).length} من الكادر</span></div>`).join('')}</div>` : '<div class="card empty">لا توجد كليات بعد. اضغط «إضافة كلية».</div>'}
+   ${state.pending ? `<p class="muted">يوجد ${state.pending} تعديل بانتظار الرفع إلى الخادم عند توفر الإنترنت.</p>` : ''}`;
+  el.onclick = e => { const c = e.target.closest('[data-college]'); if (c) enterCollege(c.dataset.college); };
+  $('#hbAdd').onclick = () => {
+    const us = live('universities').sort(byName);
+    showModal('إضافة كلية', `<label class="f">اسم الكلية<input id="hcName" autofocus></label>${us.length ? `<label class="f">الجامعة<select id="hcUni">${us.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></label>` : '<p class="muted">لا توجد جامعة مسجّلة (يمكن إضافتها من «الجامعات»).</p>'}
+     <div class="row end"><button class="btn ghost" data-close>إلغاء</button><button class="btn" id="hcOk">إضافة</button></div>`);
+    $('#hcOk').onclick = async () => {
+      const name = $('#hcName').value.trim(); if (!name) return toast('اكتب اسم الكلية', true);
+      if (live('colleges').some(c => normName(c.name) === normName(name))) return toast('هذه الكلية موجودة', true);
+      const r = { id: uid('c'), name, universityId: $('#hcUni') ? $('#hcUni').value : '', deleted: false };
+      try { await saveRec('colleges', r); closeModal(); toast('تمت إضافة الكلية'); enterCollege(r.id); } catch (err) { toast(err.message, true); }
+    };
+  };
 }
 let CH = { id: '' };
 function collegeScreen(el) {
-  const cs = live('colleges').sort(byName), c = get('colleges', CH.id) || cs[0];
+  const cs = live('colleges').sort(byName), c = get('colleges', COLLEGE_SCOPE || CH.id) || cs[0];
   if (!c) { el.innerHTML = '<div class="card empty">لا توجد كليات. أضِف كلية أولاً.</div>'; return; }
   CH.id = c.id;
   const own = (get('settings', 'card_' + c.id) || {}).deleted === false;
   const P = permData(), nCP = Object.keys(P.collegePerms[c.id] || {}).reduce((a, r) => a + Object.keys(P.collegePerms[c.id][r]).length, 0);
   const users = staffUsers().filter(u => userCollege(u) === c.id);
-  el.innerHTML = `<div class="card"><div class="row"><h2 class="grow">🏛 ${esc(c.name)}</h2><label class="f">الكلية<select id="chSel">${cs.map(x => `<option value="${x.id}"${x.id === c.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label></div>
+  el.innerHTML = `<div class="card"><div class="row"><h2 class="grow">🏛 ${esc(c.name)}</h2><label class="f"${COLLEGE_SCOPE ? ' hidden' : ''}>الكلية<select id="chSel">${cs.map(x => `<option value="${x.id}"${x.id === c.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label></div>
    <p class="muted">${esc((get('universities', c.universityId) || {}).name || '')} — ${live('departments').filter(d => d.collegeId === c.id).length} قسم، ${live('students').filter(s => stCollege(s) === c.id).length} طالب، ${users.length} من الكادر.</p></div>
    <div class="grid kpis">
     <div class="card"><h3>🪪 تصميم الهوية</h3><p class="muted">${own ? 'لهذه الكلية تصميم خاص بها.' : 'تستعمل التصميم العام حالياً.'}</p><img id="chLogo" src="${esc(c.logo || brand().logo || 'logo.png')}" alt="" style="height:48px"><div class="row"><button class="btn" id="chDesign">فتح مصمّم هوية هذه الكلية</button><label class="btn ghost" style="cursor:pointer">شعار الكلية<input type="file" id="chFile" accept="image/*" hidden></label>${c.logo ? '<button class="btn ghost sm" id="chNoLogo">إزالة الشعار</button>' : ''}</div></div>

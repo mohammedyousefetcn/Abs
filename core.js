@@ -45,7 +45,7 @@ const metaSet = (k, v) => txMulti(['meta'], 'readwrite', st => { st.meta.put({ k
 async function loadAll() {
   for (const t of TABLES) { DB[t] = new Map((await dbAll(t)).map(r => [r.id, r])); }
   const s = await metaGet('session');
-  if (s) { state.token = s.token; state.user = s.user; state.locked = !!s.locked; }
+  if (s) { state.token = s.token; state.user = s.user; state.locked = !!s.locked; try { COLLEGE_SCOPE = s.user && s.user.role === 'admin' ? (localStorage.getItem('abs_college') || '') : ''; } catch (e) {} }
   state.apiUrl = (window.APP_CONFIG && window.APP_CONFIG.API_URL) || (await metaGet('apiUrl')) || '';
   state.since = (await metaGet('since')) || 0;
   state.epoch = (await metaGet('epoch')) || '';
@@ -54,7 +54,18 @@ async function loadAll() {
 }
 async function refreshPending() { state.pending = (await dbAll('outbox')).length; }
 
-const live = t => { const o = []; DB[t].forEach(r => { if (!r.deleted) o.push(r); }); return o; };
+/** نطاق الكلية (للمدير): عند اختيار كلية تُصفّى كل القوائم لتعرض بيانات هذه الكلية فقط */
+let COLLEGE_SCOPE = '';
+const _deptCol = id => { const d = DB.departments.get(id); return d ? d.collegeId || '' : null; };
+function inScope(t, r) {
+  if (!COLLEGE_SCOPE || ['colleges', 'universities', 'settings', 'photos'].includes(t)) return true;
+  if (t === 'departments') return r.collegeId === COLLEGE_SCOPE;
+  if (t === 'users') { if (r.role === 'admin') return false; const c = r.collegeId || _deptCol(r.deptId); return c === COLLEGE_SCOPE; }
+  if (r.deptId) { const c = _deptCol(r.deptId); return c === null ? true : c === COLLEGE_SCOPE; }
+  return true;
+}
+function setCollegeScope(id) { COLLEGE_SCOPE = id || ''; try { id ? localStorage.setItem('abs_college', id) : localStorage.removeItem('abs_college'); } catch (e) {} }
+const live = t => { const o = []; DB[t].forEach(r => { if (!r.deleted && inScope(t, r)) o.push(r); }); return o; };
 const get = (t, id) => { const r = DB[t].get(id); return r && !r.deleted ? r : null; };
 
 async function saveRecs(table, recs) {
@@ -100,7 +111,7 @@ async function login(username, password) {
     if (state.pending && !confirm('توجد تعديلات غير مزامَنة لمستخدم آخر وستُحذف. متابعة؟')) throw new Error('أُلغي الدخول');
     await wipeLocal();
   }
-  state.token = res.token; state.user = res.user; state.locked = false;
+  state.token = res.token; state.user = res.user; state.locked = false; setCollegeScope('');
   await metaSet('session', { token: res.token, user: res.user });
   emit('login');
   syncNow();
@@ -114,7 +125,7 @@ async function wipeLocal() {
 }
 async function logout() {
   await wipeLocal();
-  state.token = ''; state.user = null;
+  state.token = ''; state.user = null; setCollegeScope('');
   await metaSet('session', null);
   emit('logout');
 }
