@@ -457,7 +457,7 @@ function writeError_(u, table, rec, ex, ctx) {
   }
   if (table === 'users') {
     // من لديه manageAccounts: ينشئ/يعدّل حسابات التدريسيين (دور teacher) داخل قسمه فقط
-    if (!hasPerm_(u, 'manageAccounts', ctx) || !headLike_(u)) return 'إدارة الحسابات وكلمات المرور لمدير النظام فقط';
+    if (!hasPerm_(u, 'manageAccounts', ctx)) return 'إدارة الحسابات وكلمات المرور لمدير النظام فقط';
     if (rec.role !== 'teacher' || (ex && ex.role !== 'teacher')) return 'تستطيع منح حسابات التدريسيين فقط';
     if (rec.id === u.id || (ex && ex.id === u.id)) return 'لا يمكنك تعديل حسابك من هنا';
     if (!rec.deptId || sc[rec.deptId] !== true || (ex && ex.deptId && sc[ex.deptId] !== true)) return 'خارج القسم';
@@ -499,7 +499,7 @@ function canRead_(u, table, rec, ctx) {
   if (table === 'exams' || table === 'committees' || table === 'grades') return examRead_(u, table, rec, ctx);
   if (table === 'settings' || table === 'universities' || table === 'colleges') return true;
   if (table === 'departments') return deptVisible_(ctx, rec);
-  if (table === 'users') return rec.role !== 'admin' && (headLike_(u) ? ctx.scope[rec.deptId] === true : rec.id === u.id);
+  if (table === 'users') return rec.role !== 'admin' && (headLike_(u) ? ctx.scope[rec.deptId] === true : (rec.id === u.id || (rec.role === 'teacher' && ctx.scope[rec.deptId] === true && hasPerm_(u, 'manageAccounts', ctx))));
   if (u.role !== 'teacher') return ctx.scope[rec.deptId] === true;
   switch (table) {
     case 'leaves':
