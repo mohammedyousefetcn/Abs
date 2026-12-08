@@ -5,7 +5,7 @@ const KIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'ف�
 const SKIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'فني', head: 'رئيس قسم', rapporteur: 'مقرر قسم', affairs: 'مسؤول شؤون الطلبة', dean: 'عميد الكلية', branchhead: 'رئيس فرع', asst_sci: 'معاون العميد للشؤون العلمية', asst_adm: 'معاون العميد للشؤون الإدارية', asst_stu: 'معاون العميد لشؤون الطلبة', kiosk: 'شاشة قاعة (QR)', admin: 'مدير النظام' };
 const STAGE = { 1: 'الأولى', 2: 'الثانية', 3: 'الثالثة', 4: 'الرابعة' };
 const STATUS = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'حضر الساعة الأولى فقط', plast: 'حضر الساعة الأخيرة فقط' };
-const APP_BUILD = '2.12';
+const APP_BUILD = '2.13';
 const BSHORT = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'أول ساعة', plast: 'آخر ساعة' };
 const BADGE = { absent: 'bad', excused: 'exc', pfirst: 'part', plast: 'part' };
 const isPartial = st => st === 'pfirst' || st === 'plast';
@@ -184,10 +184,11 @@ const personBlock = p => `<div class="pbk"><b>${esc(p.name || '')}</b>${p.role ?
 const allPeople = () => { const b = brand(); return [{ name: b.author, role: 'تصميم وتطوير', email: b.authorEmail, phone: b.authorPhone }].concat(b.people || []).filter(p => p && p.name); };
 const footer = () => `<div class="foot">${esc(brand().university || '')} — ${esc(brand().college || '')}<div class="pbks">${allPeople().map(personBlock).join('')}</div>الإصدار ${esc(APP_BUILD)}${CFG.VERSION !== APP_BUILD ? ' ⚠' : ''}</div>`;
 const logoImg = () => `<img src="${esc(brand().logo || 'logo.png')}" class="logo" alt="" onerror="this.remove()">`;
+const NAV_ICON = { home: '🏠', attend: '✅', reports: '📊', students: '🎓', staff: '👥', subjects: '🏛', leaves: '✉', timetable: '🗓', rooms: '🚪', mysched: '📅', staffatt: '🕘', gate: '🔑', requests: '📨', tickets: '🛠', alerts: '🔔', followup: '👁', presence: '🟢', exams: '🧾', committees: '👨‍🏫', omr: '🖨', grades: '📝', notices: '📢', idcards: '🪪', studentapp: '📱', branches: '🌿', audit: '🗂', universities: '🏫', colleges: '🏛', college: '🎨', departments: '🧩', permissions: '🔐', settings: '⚙️', kiosk: '📺', __exit: '⇦' };
 function renderShell() {
   $('#app').innerHTML = `<div class="shell">
    <aside class="side" id="side"><div class="brand">${logoImg()}<div class="brand-u">${esc(brand().university || '')}</div><div class="brand-c">${esc(brand().college || '')}</div><small>${esc(me().name)} — ${ROLE[me().role]}</small></div>
-    ${navItems().map(([k, l]) => `<a data-nav="${k}">${l}</a>`).join('')}</aside>
+    ${navItems().map(([k, l]) => `<a data-nav="${k}"><span class="ni">${NAV_ICON[k] || '▫'}</span>${l}</a>`).join('')}</aside>
    <div class="content"><header class="top"><button id="menuBtn">☰</button><h1 id="title"></h1><div class="sync" id="syncBadge" title="مزامنة الآن"></div></header>
    <main id="main"></main>${footer()}</div></div>`;
   $('#menuBtn').onclick = () => $('#side').classList.toggle('open');
