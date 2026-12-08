@@ -456,7 +456,13 @@ function writeError_(u, table, rec, ex, ctx) {
     return 'غير مسموح';
   }
   if (table === 'users') {
-    return 'إدارة الحسابات وكلمات المرور لمدير النظام فقط';
+    // من لديه manageAccounts: ينشئ/يعدّل حسابات التدريسيين (دور teacher) داخل قسمه فقط
+    if (!hasPerm_(u, 'manageAccounts', ctx) || !headLike_(u)) return 'إدارة الحسابات وكلمات المرور لمدير النظام فقط';
+    if (rec.role !== 'teacher' || (ex && ex.role !== 'teacher')) return 'تستطيع منح حسابات التدريسيين فقط';
+    if (rec.id === u.id || (ex && ex.id === u.id)) return 'لا يمكنك تعديل حسابك من هنا';
+    if (!rec.deptId || sc[rec.deptId] !== true || (ex && ex.deptId && sc[ex.deptId] !== true)) return 'خارج القسم';
+    if (rec.collegeId) return 'غير مسموح';
+    return null;
   }
   if (table === 'teachers' || table === 'subjects' || table === 'students' || table === 'leaves' || table === 'rooms' || table === 'slots' || table === 'photos') {
     var pn = { photos: 'manageStudents', students: 'manageStudents', teachers: 'manageTeachers', subjects: 'manageSubjects', leaves: 'manageLeaves', rooms: 'manageSchedule', slots: 'manageSchedule' }[table];
