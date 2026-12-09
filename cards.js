@@ -65,9 +65,9 @@ const CARD_CSS = `*{box-sizing:border-box}body{margin:0;font-family:Tahoma,'Sego
 .kcd{direction:rtl;width:85.6mm;height:54mm;border:0.3mm solid;overflow:hidden;position:relative;background:#fff;display:flex;flex-direction:column}
 .khd2{display:flex;align-items:center;gap:2mm;padding:1.5mm 2.5mm;height:12mm}.kcl{height:9mm;width:9mm;object-fit:contain;background:#fff;border-radius:50%;padding:.3mm}
 .kht{display:flex;flex-direction:column;line-height:1.25}.kht b{font-size:9pt}.kht span{font-size:7.5pt}
-.kbd{display:flex;gap:2.5mm;padding:2mm 2.5mm 0;flex:1;min-height:0}.kph{width:18mm;height:23mm;border:0.4mm solid;border-radius:1.5mm;text-align:center;line-height:1.3;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:7pt;flex:none;overflow:hidden}.kph img{width:100%;height:100%;object-fit:cover}
-.kinf{font-size:7.5pt;line-height:1.55;min-width:0;flex:1}.ktt{font-weight:700;font-size:8.5pt}.knm{font-weight:800;font-size:11pt;margin:.8mm 0 1mm}.kyr{color:#64748b;font-size:7pt}
-.kbc{padding:0 4mm 1.5mm;text-align:center}.kbcs{height:8mm;direction:ltr}.kbcs svg{width:100%;height:100%;display:block}.kbct{font-size:7pt;letter-spacing:.5mm;direction:ltr}
+.kbd{display:flex;gap:2.5mm;padding:1.5mm 2.5mm 0;flex:1;min-height:0;overflow:hidden}.kph{width:18mm;height:23mm;border:0.4mm solid;border-radius:1.5mm;text-align:center;line-height:1.3;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:7pt;flex:none;overflow:hidden}.kph img{width:100%;height:100%;object-fit:cover}
+.kinf{font-size:7pt;line-height:1.38;min-width:0;flex:1;overflow:hidden}.ktt{font-weight:700;font-size:8pt}.knm{font-weight:800;font-size:10.5pt;margin:.3mm 0 .6mm;line-height:1.25}.kyr{color:#64748b;font-size:7pt}
+.kbc{padding:0 4mm 1.2mm;text-align:center;flex:none}.kbcs{height:7mm;direction:ltr}.kbcs svg{width:100%;height:100%;display:block}.kbct{font-size:6.5pt;line-height:1.2;letter-spacing:.5mm;direction:ltr}
 .kback .bk-t{color:#fff;text-align:center;font-weight:700;font-size:9pt;padding:1.5mm}.kback .bk-b{padding:3mm;font-size:8pt;line-height:1.7;flex:1}.kback .bk-f{font-size:6.5pt;color:#64748b;text-align:center;padding:1mm 2mm}
 .noprint{display:block}@media print{.noprint{display:none}}`;
 function cardsBody(list, d, sides) {
