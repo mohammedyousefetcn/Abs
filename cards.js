@@ -16,7 +16,7 @@ function code128Svg(text, h) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${bits.length} ${h || 40}" preserveAspectRatio="none" shape-rendering="crispEdges" fill="#000">${rects}</svg>`;
 }
 
-const CARD_DEF = { color: '', text: '#0f172a', style: 'band', showLogo: true, showUniv: true, showCollege: true, showDept: true, showStage: true, showSection: true, showNo: true, showPhoto: true, showBarcode: true, codeSource: 'card', year: '', title: 'هوية طالب', backTitle: 'تعليمات', backText: 'هذه البطاقة شخصية ولا يجوز استعمالها من قبل الغير.\nعند فقدانها يُرجى مراجعة شعبة شؤون الطلبة.', footer: '', radius: 3, font: '', parts: {} };
+const CARD_DEF = { color: '', text: '#0f172a', style: 'band', showLogo: true, showUniv: true, showCollege: true, showDept: true, showStage: true, showSection: true, showNo: true, showPhoto: true, showBarcode: true, codeSource: 'card', year: '', title: 'هوية طالب', backTitle: 'تعليمات', backText: 'هذه البطاقة شخصية ولا يجوز استعمالها من قبل الغير.\nعند فقدانها يُرجى مراجعة شعبة شؤون الطلبة.', footer: '', radius: 3, font: '', parts: {}, bilingual: true, showExpiry: true, expiry: '', titleEn: 'Student ID', backTextEn: 'This card is personal and may not be used by others. If lost, please contact the Student Affairs office.' };
 /** تصميم الهوية: العام، أو الخاص بكلية إن وُجد (settings id = card_<collegeId>) */
 const cardDesign = cid => { const o = cid && get('settings', 'card_' + cid); return Object.assign({}, CARD_DEF, get('settings', 'card') || {}, o && !o.deleted ? o : {}); };
 const cardDesignFor = st => cardDesign(stCollege(st));
@@ -37,6 +37,12 @@ function ps(d, part, base) {
   if (p.hide) o.push('display:none');
   return (base || '') + o.join(';');
 }
+/** الأسماء الإنجليزية للجامعة/الكلية/القسم + تاريخ النفاذ */
+function cardEn(st) {
+  const cl = get('colleges', stCollege(st)) || {}, b = brand(), dp = get('departments', st.deptId) || {};
+  return { univ: (get('universities', cl.universityId) || {}).nameEn || b.universityEn || '', college: cl.nameEn || b.collegeEn || '', dept: dp.nameEn || '' };
+}
+const cardExpiry = (st, d) => (st && st.cardExpiry) || d.expiry || '';
 function cardFace(st, d, side) {
   if (d._auto) d = Object.assign({}, cardDesignFor(st));
   const cl = get('colleges', stCollege(st)) || {};
@@ -44,29 +50,39 @@ function cardFace(st, d, side) {
   const logo = d.showLogo ? `<img class="kcl" src="${esc(b.logo || 'logo.png')}" alt="">` : '';
   const R = `border-radius:${Number(d.radius) || 0}mm`;
   const cardS = ps(d, 'card', `${R};border-color:${col};color:${tx};` + (d.font ? `font-family:${d.font},Tahoma,sans-serif;` : ''));
+  const en = cardEn(st), bi = !!d.bilingual, ex = d.showExpiry ? cardExpiry(st, d) : '';
   if (side === 'back') {
-    return `<div class="kcd kback" data-part="card" style="${cardS}"><div class="bk-t" data-part="backT" style="${ps(d, 'backT', 'background:' + col + ';')}">${esc(d.backTitle)}</div>
-     <div class="bk-b" data-part="backB" style="${ps(d, 'backB')}">${esc(d.backText).replace(/\n/g, '<br>')}</div>
+    return `<div class="kcd kback" data-part="card" style="${cardS}"><div class="bk-t" data-part="backT" style="${ps(d, 'backT', 'background:' + col + ';')}">${esc(d.backTitle)}${d.bilingual ? ' · Instructions' : ''}</div>
+     <div class="bk-b" data-part="backB" style="${ps(d, 'backB')}">${esc(d.backText).replace(/\n/g, '<br>')}${d.bilingual && d.backTextEn ? `<div class="ken">${esc(d.backTextEn)}</div>` : ''}</div>
      ${d.showBarcode ? (printCode(st, d) ? `<div class="kbc" data-part="bar" style="${ps(d, 'bar')}"><div class="kbcs">${code128Svg(printCode(st, d))}</div><div class="kbct">${esc(printCode(st, d))}</div></div>` : `<div class="kbc" data-part="bar" style="${ps(d, 'bar')}"><div class="kbct" style="border:0.3mm dashed #94a3b8;padding:1mm 2mm;color:#64748b">لا يوجد رقم جامعي للطالب — أضِفه ليظهر الباركود</div></div>`) : ''}
-     <div class="bk-f" data-part="backF" style="${ps(d, 'backF')}">${esc(d.footer || (b.university + ' — ' + b.college))}</div></div>`;
+     <div class="bk-f" data-part="backF" style="${ps(d, 'backF')}">${esc(d.footer || (b.university + ' — ' + b.college))}${!d.footer && d.bilingual && (en.univ || en.college) ? `<div class="ken" style="direction:ltr">${esc([en.univ, en.college].filter(Boolean).join(' — '))}</div>` : ''}</div></div>`;
   }
   const dept = d.showDept ? deptName(st.deptId) : '';
-  const info = [d.showStage ? 'المرحلة: ' + (STAGE[st.stage] || '') : '', d.showSection ? 'الشعبة: ' + (st.section ? esc(st.section) : '—') : '', d.showNo ? 'الرقم الجامعي: ' + (st.studentNo ? esc(st.studentNo) : '—') : '', dept ? 'القسم: ' + esc(dept) : ''].filter(Boolean);
+  const KR = (ar, enT) => bi ? `<div class="kr"><span dir="rtl">${ar}</span><span dir="ltr">${enT}</span></div>` : `<div class="kr"><span dir="rtl">${ar}</span></div>`;
+  const stg = d.showStage ? (STAGE[st.stage] || '') : '', sec = d.showSection ? (st.section ? esc(st.section) : '—') : '';
+  const info = [
+    (d.showStage || d.showSection) ? KR([d.showStage ? 'المرحلة: ' + stg : '', d.showSection ? 'الشعبة: ' + sec : ''].filter(Boolean).join(' · '), [d.showStage ? 'Stage: ' + (STAGE_EN[st.stage] || '') : '', d.showSection ? 'Sec: ' + sec : ''].filter(Boolean).join(' · ')) : '',
+    d.showNo ? KR('الرقم الجامعي: ' + (st.studentNo ? esc(st.studentNo) : '—'), 'ID: ' + (st.studentNo ? esc(st.studentNo) : '—')) : '',
+    dept ? KR('القسم: ' + esc(dept), en.dept ? esc(en.dept) : 'Dept') : '',
+    d.showExpiry ? KR('<b>تاريخ النفاذ: <bdi dir="ltr">' + (ex ? esc(ex) : '—') + '</bdi></b>', '<b>Valid: ' + (ex ? esc(ex) : '—') + '</b>') : ''
+  ].filter(Boolean);
   const hb = d.style === 'plain' ? 'color:' + col + ';border-bottom:0.4mm solid ' + col + ';' : 'background:linear-gradient(135deg,' + col + ',' + shade(col, .72) + ');color:#fff;';
-  const head = `<div class="khd2" data-part="head" style="${ps(d, 'head', hb)}">${logo}<div class="kht">${d.showUniv ? `<b data-part="univ" style="${ps(d, 'univ')}">${esc(b.university)}</b>` : ''}${d.showCollege ? `<span data-part="college" style="${ps(d, 'college')}">${esc(b.college)}</span>` : ''}</div></div>`;
+  const head = `<div class="khd2" data-part="head" style="${ps(d, 'head', hb)}">${logo}<div class="kht">${d.showUniv ? `<b data-part="univ" style="${ps(d, 'univ')}">${esc(b.university)}</b>` : ''}${d.showCollege ? `<span data-part="college" style="${ps(d, 'college')}">${esc(b.college)}</span>` : ''}${bi && (en.univ || en.college) ? `<span class="ken2" style="direction:ltr">${esc(en.college || en.univ)}</span>` : ''}</div></div>`;
   const photo = d.showPhoto ? `<div class="kph" data-part="photo" title="انقر لرفع صورة الطالب" style="${ps(d, 'photo', 'border-color:' + col + ';cursor:pointer;')}">${photoOf(st) ? `<img src="${esc(photoOf(st))}" alt="">` : '<span>📷<br>انقر لرفع صورة</span>'}</div>` : '';
   const bc = d.showBarcode ? (printCode(st, d) ? `<div class="kbc" data-part="bar" style="${ps(d, 'bar')}"><div class="kbcs">${code128Svg(printCode(st, d))}</div><div class="kbct">${esc(printCode(st, d))}</div></div>` : `<div class="kbc" data-part="bar" style="${ps(d, 'bar')}"><div class="kbct" style="border:0.3mm dashed #94a3b8;padding:1mm 2mm;color:#64748b">لا يوجد رقم جامعي للطالب — أضِفه ليظهر الباركود</div></div>`) : '';
   return `<div class="kcd" data-part="card" data-sid="${esc(st.id || '')}" style="${cardS}">${head}
-   <div class="kbd">${photo}<div class="kinf"><div class="ktt" data-part="title" style="${ps(d, 'title', 'color:' + col + ';')}">${esc(d.title)}</div><div class="knm" data-part="name" style="${ps(d, 'name')}">${esc(st.name)}</div><div data-part="info" style="${ps(d, 'info')}">${info.map(x => `<div>${x}</div>`).join('')}</div>${d.year ? `<div class="kyr">${esc(d.year)}</div>` : ''}</div></div>${bc}</div>`;
+   <div class="kbd">${photo}<div class="kinf"><div class="ktt" data-part="title" style="${ps(d, 'title', 'color:' + col + ';')}">${esc(d.title)}${bi && d.titleEn ? ' · ' + esc(d.titleEn) : ''}</div><div class="knm" data-part="name" style="${ps(d, 'name')}">${esc(st.name)}</div>${bi && st.nameEn ? `<div class="kne">${esc(st.nameEn)}</div>` : ''}<div data-part="info" style="${ps(d, 'info')}">${info.map(x => `<div>${x}</div>`).join('')}</div>${d.year ? `<div class="kyr">${esc(d.year)}</div>` : ''}</div></div>${bc}</div>`;
 }
 const CARD_CSS = `*{box-sizing:border-box}body{margin:0;font-family:Tahoma,'Segoe UI',Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .ksheet{display:grid;grid-template-columns:repeat(2,85.6mm);gap:2mm;justify-content:center;direction:ltr;page-break-after:always;break-after:page}
 .ksheet:last-child{page-break-after:auto;break-after:auto}
 .kcd{direction:rtl;width:85.6mm;height:54mm;border:0.3mm solid;overflow:hidden;position:relative;background:#fff;display:flex;flex-direction:column}
-.khd2{display:flex;align-items:center;gap:2mm;padding:1.5mm 2.5mm;height:12mm}.kcl{height:9mm;width:9mm;object-fit:contain;background:#fff;border-radius:50%;padding:.3mm}
-.kht{display:flex;flex-direction:column;line-height:1.25}.kht b{font-size:9pt}.kht span{font-size:7.5pt}
+.khd2{display:flex;align-items:center;gap:2mm;padding:1mm 2.5mm;height:12.5mm}.kcl{height:9mm;width:9mm;object-fit:contain;background:#fff;border-radius:50%;padding:.3mm}
+.kht{min-width:0;flex:1;overflow:hidden;display:flex;flex-direction:column;line-height:1.25}.kht b{font-size:9pt}.kht span{font-size:7.5pt}.kht .ken2{font-size:5.8pt}
+.ken{direction:ltr;text-align:left;font-size:6.5pt;color:#475569;margin-top:1.5mm;line-height:1.4}.ken2{display:block;width:100%;text-align:right;min-width:0;font-size:5.6pt;direction:ltr;opacity:.9;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.kne{direction:ltr;text-align:right;font-size:7.5pt;font-weight:700;color:#334155;line-height:1.2;margin-bottom:.5mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kr{display:flex;justify-content:space-between;gap:1.5mm}.kr>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.kr>span:only-child{flex:1}
 .kbd{display:flex;gap:2.5mm;padding:1.5mm 2.5mm 0;flex:1;min-height:0;overflow:hidden}.kph{width:18mm;height:23mm;border:0.4mm solid;border-radius:1.5mm;text-align:center;line-height:1.3;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:7pt;flex:none;overflow:hidden}.kph img{width:100%;height:100%;object-fit:cover}
-.kinf{font-size:7pt;line-height:1.38;min-width:0;flex:1;overflow:hidden}.ktt{font-weight:700;font-size:8pt}.knm{font-weight:800;font-size:10.5pt;margin:.3mm 0 .6mm;line-height:1.25}.kyr{color:#64748b;font-size:7pt}
+.kinf{font-size:6.6pt;line-height:1.32;min-width:0;flex:1;overflow:hidden}.ktt{font-weight:700;font-size:8pt}.knm{font-weight:800;font-size:10.5pt;margin:.3mm 0 .6mm;line-height:1.25}.kyr{color:#64748b;font-size:7pt}
 .kbc{padding:0 4mm 1.2mm;text-align:center;flex:none}.kbcs{height:7mm;direction:ltr}.kbcs svg{width:100%;height:100%;display:block}.kbct{font-size:6.5pt;line-height:1.2;letter-spacing:.5mm;direction:ltr}
 .kback .bk-t{color:#fff;text-align:center;font-weight:700;font-size:9pt;padding:1.5mm}.kback .bk-b{padding:3mm;font-size:8pt;line-height:1.7;flex:1}.kback .bk-f{font-size:6.5pt;color:#64748b;text-align:center;padding:1mm 2mm}
 .noprint{display:block}@media print{.noprint{display:none}}`;
@@ -121,7 +137,9 @@ function idcardsScreen(el) {
    <div class="row"><label class="f">الخط العام للبطاقة<select data-d="font"${dis}>${CARD_FONTS.map(f => `<option value="${esc(f[0])}"${(d.font || '') === f[0] ? ' selected' : ''}>${f[1]}</option>`).join('')}</select></label></div>
    <div class="row"><label class="f">لون البطاقة (فارغ = لون الثيم)<input data-d="color" type="color" value="${d.color || brand().color}"${dis}></label><label class="f">شكل الترويسة<select data-d="style"${dis}><option value="band"${d.style === 'band' ? ' selected' : ''}>شريط ملوّن</option><option value="plain"${d.style === 'plain' ? ' selected' : ''}>بسيط</option></select></label><label class="f">استدارة الزوايا (مم)<input data-d="radius" type="number" min="0" max="8" step="0.5" value="${esc(d.radius)}"${dis}></label>
     <p class="muted grow">الرمز المطبوع (الباركود) = <b>الرقم الجامعي</b> دائماً. أما رمز RFID فيُقرأ من البطاقة نفسها (حقل «رقم البطاقة») عند المسح.</p></div>
-   <div>${chk('showLogo', 'الشعار')}${chk('showUniv', 'الجامعة')}${chk('showCollege', 'الكلية')}${chk('showDept', 'القسم')}${chk('showStage', 'المرحلة')}${chk('showSection', 'الشعبة')}${chk('showNo', 'الرقم الجامعي')}${chk('showPhoto', 'مكان الصورة')}${chk('showBarcode', 'الباركود')}</div>
+   <div>${chk('showLogo', 'الشعار')}${chk('showUniv', 'الجامعة')}${chk('showCollege', 'الكلية')}${chk('showDept', 'القسم')}${chk('showStage', 'المرحلة')}${chk('showSection', 'الشعبة')}${chk('showNo', 'الرقم الجامعي')}${chk('showPhoto', 'مكان الصورة')}${chk('showBarcode', 'الباركود')}${chk('bilingual', 'عربي + إنجليزي')}${chk('showExpiry', 'تاريخ النفاذ')}</div>
+   <div class="row">${inp('expiry', 'تاريخ نفاذ الهويات (لكل الطلبة؛ يغلبه تاريخ الطالب إن وُجد)', 'date')}${inp('titleEn', 'عنوان البطاقة بالإنجليزية')}</div>
+   <div class="row"><label class="f grow">نص الظهر بالإنجليزية<textarea data-d="backTextEn" rows="2"${dis}>${esc(d.backTextEn)}</textarea></label></div>
    <div class="row">${inp('backTitle', 'عنوان الظهر')}<label class="f grow">نص الظهر<textarea data-d="backText" rows="3"${dis}>${esc(d.backText)}</textarea></label></div>
    ${admin ? '<div class="row end"><button class="btn ghost" id="cdDef">استرجاع الافتراضي</button><button class="btn" id="cdSave">حفظ التصميم للجميع</button></div>' : ''}</div>
   <div class="card"><h2>طباعة وتصدير</h2>
@@ -184,7 +202,7 @@ function idcardsScreen(el) {
     const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>هويات الطلبة</title></head><body><div class="noprint" style="padding:8px;text-align:center"><button onclick="print()" style="font-size:16px;padding:6px 18px">طباعة / حفظ PDF</button></div>${cardsBody(chosen, printD(), cv.sides)}</body></html>`;
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' })); a.download = 'هويات-الطلبة-' + today() + '.html'; document.body.appendChild(a); a.click(); a.remove();
   };
-  if ($('#cvCsv')) $('#cvCsv').onclick = () => downloadCsv('هويات-' + today() + '.csv', [['الاسم', 'المرحلة', 'الشعبة', 'الرقم الجامعي', 'رقم البطاقة', 'الرمز المطبوع', 'القسم']].concat(chosen.map(s => [s.name, STAGE[s.stage] || '', s.section || '', s.studentNo || '', s.cardNo || '', printCode(s, curD()), deptName(s.deptId)])));
+  if ($('#cvCsv')) $('#cvCsv').onclick = () => downloadCsv('هويات-' + today() + '.csv', [['الاسم', 'Name (EN)', 'المرحلة', 'الشعبة', 'الرقم الجامعي', 'رقم البطاقة', 'الرمز المطبوع', 'القسم', 'تاريخ النفاذ']].concat(chosen.map(s => [s.name, s.nameEn || '', STAGE[s.stage] || '', s.section || '', s.studentNo || '', s.cardNo || '', printCode(s, curD()), deptName(s.deptId), cardExpiry(s, curD())])));
 }
 
 /** نافذة تخصيص جزء من الهوية */

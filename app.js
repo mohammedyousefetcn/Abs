@@ -4,8 +4,9 @@ const TYPE = { theory: 'نظري', lab: 'عملي' };
 const KIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'فني' };
 const SKIND = { teacher: 'تدريسي', lab: 'مسؤول مختبر', tech: 'فني', head: 'رئيس قسم', rapporteur: 'مقرر قسم', affairs: 'مسؤول شؤون الطلبة', dean: 'عميد الكلية', branchhead: 'رئيس فرع', asst_sci: 'معاون العميد للشؤون العلمية', asst_adm: 'معاون العميد للشؤون الإدارية', asst_stu: 'معاون العميد لشؤون الطلبة', kiosk: 'شاشة قاعة (QR)', admin: 'مدير النظام' };
 const STAGE = { 1: 'الأولى', 2: 'الثانية', 3: 'الثالثة', 4: 'الرابعة' };
+const STAGE_EN = { 1: 'First', 2: 'Second', 3: 'Third', 4: 'Fourth' };
 const STATUS = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'حضر الساعة الأولى فقط', plast: 'حضر الساعة الأخيرة فقط' };
-const APP_BUILD = '2.14';
+const APP_BUILD = '2.15';
 const BSHORT = { present: 'حاضر', absent: 'غائب', excused: 'مجاز', pfirst: 'أول ساعة', plast: 'آخر ساعة' };
 const BADGE = { absent: 'bad', excused: 'exc', pfirst: 'part', plast: 'part' };
 const isPartial = st => st === 'pfirst' || st === 'plast';
@@ -666,7 +667,7 @@ const MANAGE = {
   students: {
     title: 'طالب', table: 'students', stageFilter: true,
     cols: [['الاسم', r => esc(r.name)], ['الصورة', photoCell], ['الرقم الجامعي', r => esc(r.studentNo || '')], ['البطاقة', r => r.cardNo ? '📇' : ''], ['المرحلة', r => STAGE[r.stage] || ''], ['الشعبة', r => esc(r.section || '')], ['القسم', r => esc(deptName(r.deptId))]],
-    fields: () => [{ key: 'name', label: 'اسم الطالب', required: true }, { key: 'studentNo', label: 'الرقم الجامعي (اختياري)' }, { key: 'cardNo', label: 'رقم البطاقة (اختياري — اضغط داخل الحقل ومرّر البطاقة على القارئ)' }, { key: 'stage', label: 'المرحلة', type: 'select', options: optStages(), required: true, blank: false }, { key: 'section', label: 'الشعبة (A, B …)' }, ...deptField()],
+    fields: () => [{ key: 'name', label: 'اسم الطالب', required: true }, { key: 'nameEn', label: 'الاسم بالإنجليزية (يظهر على الهوية)' }, { key: 'cardExpiry', label: 'تاريخ نفاذ هويته YYYY-MM-DD (اختياري، يغلب تاريخ التصميم العام)' }, { key: 'studentNo', label: 'الرقم الجامعي (اختياري)' }, { key: 'cardNo', label: 'رقم البطاقة (اختياري — اضغط داخل الحقل ومرّر البطاقة على القارئ)' }, { key: 'stage', label: 'المرحلة', type: 'select', options: optStages(), required: true, blank: false }, { key: 'section', label: 'الشعبة (A, B …)' }, ...deptField()],
     clean: v => { v.stage = Number(v.stage); return v; }, perm: 'manageStudents',
     expHead: ['الاسم', 'المرحلة', 'الشعبة', 'الرقم الجامعي', 'رقم البطاقة'], expRow: r => [r.name, STAGE[r.stage] || '', r.section || '', r.studentNo || '', r.cardNo || ''],
     impHelp: 'الأعمدة بالترتيب: <b>الاسم، المرحلة (1-4 أو الأولى…)، الشعبة، الرقم الجامعي، رقم البطاقة (اختياري)</b>.', needDept: true
@@ -719,21 +720,21 @@ const MANAGE = {
   universities: {
     title: 'جامعة', table: 'universities', noDept: true,
     cols: [['الجامعة', r => esc(r.name)], ['عدد الكليات', r => live('colleges').filter(c => c.universityId === r.id).length]],
-    fields: () => [{ key: 'name', label: 'اسم الجامعة', required: true }],
+    fields: () => [{ key: 'name', label: 'اسم الجامعة', required: true }, { key: 'nameEn', label: 'الاسم بالإنجليزية (للهوية)' }],
     validate: o => { if (live('universities').some(u => u.id !== o.id && normName(u.name) === normName(o.name))) throw new Error('يوجد جامعة بنفس الاسم'); },
     perm: 'admin', expHead: ['الجامعة'], expRow: r => [r.name], impHelp: 'عمود واحد: <b>اسم الجامعة</b>.'
   },
   colleges: {
     title: 'كلية', table: 'colleges', noDept: true,
     cols: [['الكلية', r => esc(r.name)], ['الجامعة', r => esc((get('universities', r.universityId) || {}).name || '—')], ['عدد الأقسام', r => live('departments').filter(d => d.collegeId === r.id && !d.parentId).length]],
-    fields: () => [{ key: 'name', label: 'اسم الكلية', required: true }, { key: 'universityId', label: 'الجامعة', type: 'select', options: live('universities').sort(byName).map(u => [u.id, u.name]), required: true, blank: false }],
+    fields: () => [{ key: 'name', label: 'اسم الكلية', required: true }, { key: 'nameEn', label: 'الاسم بالإنجليزية (للهوية)' }, { key: 'universityId', label: 'الجامعة', type: 'select', options: live('universities').sort(byName).map(u => [u.id, u.name]), required: true, blank: false }],
     validate: o => { if (live('colleges').some(c => c.id !== o.id && c.universityId === o.universityId && normName(c.name) === normName(o.name))) throw new Error('يوجد كلية بنفس الاسم في هذه الجامعة'); },
     perm: 'admin', expHead: ['الكلية', 'الجامعة'], expRow: r => [r.name, (get('universities', r.universityId) || {}).name || ''], impHelp: ''
   },
   departments: {
     title: 'قسم', table: 'departments', noDept: true,
     cols: [['القسم / الفرع', r => esc(r.name)], ['النوع', r => r.parentId ? 'فرع' : 'قسم'], ['يتبع (إن كان فرعاً)', r => r.parentId ? esc(deptName(r.parentId)) : ''], ['الكلية', r => esc(collegeName(r.collegeId) || '—')]],
-    fields: rec => [{ key: 'name', label: 'اسم القسم أو الفرع', required: true }, { key: 'collegeId', label: 'الكلية', type: 'select', options: live('colleges').sort(byName).map(c => [c.id, c.name + ((get('universities', c.universityId) || {}).name ? ' — ' + get('universities', c.universityId).name : '')]) }, { key: 'parentId', label: 'يتبع القسم (اتركه فارغاً لقسم رئيسي، أو اختر القسم لجعله فرعاً له)', type: 'select', options: live('departments').filter(d => !d.parentId && (!rec || d.id !== rec.id)).sort(byName).map(d => [d.id, d.name]) }],
+    fields: rec => [{ key: 'name', label: 'اسم القسم أو الفرع', required: true }, { key: 'nameEn', label: 'الاسم بالإنجليزية (للهوية)' }, { key: 'collegeId', label: 'الكلية', type: 'select', options: live('colleges').sort(byName).map(c => [c.id, c.name + ((get('universities', c.universityId) || {}).name ? ' — ' + get('universities', c.universityId).name : '')]) }, { key: 'parentId', label: 'يتبع القسم (اتركه فارغاً لقسم رئيسي، أو اختر القسم لجعله فرعاً له)', type: 'select', options: live('departments').filter(d => !d.parentId && (!rec || d.id !== rec.id)).sort(byName).map(d => [d.id, d.name]) }],
     clean: v => { if (v.parentId) { const p = get('departments', v.parentId); if (p) v.collegeId = p.collegeId || v.collegeId || ''; } if (!v.collegeId && COLLEGE_SCOPE) v.collegeId = COLLEGE_SCOPE; return v; },
     validate: o => { if (dupDept(o)) throw new Error('يوجد قسم/فرع بنفس الاسم'); },
     perm: 'admin', expHead: ['القسم', 'يتبع', 'الكلية'], expRow: r => [r.name, r.parentId ? deptName(r.parentId) : '', collegeName(r.collegeId)], impHelp: 'عمود واحد: <b>اسم القسم</b>.'
